@@ -8,8 +8,15 @@ function newsArticle(post) {
   const day = validDate ? new Intl.DateTimeFormat("en", { day: "2-digit" }).format(date) : "—";
   const month = validDate ? new Intl.DateTimeFormat("en", { month: "short" }).format(date) : "News";
   const tag = post.audience === "members" ? "Members" : post.class_id ? "Club" : "Campus";
+  const imageHtml = post.image_url
+    ? `<img class="news-image" src="${escapeHtml(post.image_url)}" alt="" loading="lazy" decoding="async">`
+    : "";
+  const bodySnippet = post.excerpt
+    ? escapeHtml(post.excerpt)
+    : escapeHtml(post.body.length > 200 ? post.body.slice(0, 200) + "…" : post.body);
   return `
     <article class="news-item">
+      ${imageHtml}
       <div class="news-date" aria-hidden="true">
         <span class="news-day">${day}</span>
         <span class="news-month">${month}</span>
@@ -17,7 +24,7 @@ function newsArticle(post) {
       <div class="news-body">
         <span class="pill">${tag}</span>
         <h3>${escapeHtml(post.title)}</h3>
-        <p>${escapeHtml(post.body)}</p>
+        <p>${bodySnippet}</p>
       </div>
     </article>`;
 }

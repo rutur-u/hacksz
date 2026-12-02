@@ -64,6 +64,27 @@ Environment variables (all optional locally):
 | ----------------------- | -------------------- | ---------------------------------------- |
 | `DATABASE_URL`          | `sqlite:///./app.db` | Database connection string               |
 | `SESSION_COOKIE_SECURE` | `0`                  | Set to `1` behind HTTPS so the cookie is `Secure` |
+| `GOATCOUNTER_CODE`      | *(empty)*            | GoatCounter site code; empty disables analytics |
+
+## Analytics and keep-alive
+
+**Analytics.** Create a free site at <https://www.goatcounter.com>, then set
+`GOATCOUNTER_CODE` to the site code (for example `smbuclubs`, which serves
+`https://smbuclubs.goatcounter.com`). The beacon in `base.html` is only emitted when the
+variable is set, so local runs and tests stay silent. Views are counted per path, so
+`/classes` and `/classes/42` show up separately; `/api/*` and `/healthz` are not counted.
+
+**Keep-alive.** `.github/workflows/keep-alive.yml` pings `/healthz` every 10 minutes from
+GitHub Actions, which keeps the free Render service from sleeping between visitors. Enable
+Actions for the repository and adjust the URL by adding a repository variable `SITE_URL`;
+the default is the current Render URL. Scheduled workflows are disabled after 60 days
+without repository activity, and GitHub may delay a run by several minutes under load, so
+treat this as best effort. An external monitor (UptimeRobot, cron-job.org, Better Stack)
+configured against `https://<your-service>/healthz` is a good backup and also gives you
+downtime alerts by email.
+
+> One always-on free Render service uses about 730 of the 750 instance hours included per
+> month. Keep exactly one instance.
 
 ## Deploy for free (Render + Neon)
 
@@ -150,7 +171,7 @@ render.yaml            Render Blueprint: free service, Neon URL, secure cookies
 | `/register`     | `auth.html`        | Sign up, sign in, session state                  | done    |
 | `/classes`      | `classes.html`     | Catalogue with ranked search and filters         | done    |
 | `/classes/{id}` | `class_detail.html`| Class page, weekly meetings, join as visitor     | done    |
-| `/my-classes`   | `my_classes.html`  | Personal schedule                               | partial — waits for a “my memberships” endpoint |
+| `/my-classes`   | `my_classes.html`  | Personal schedule                               | done    |
 | `/admin`        | `admin.html`       | Staff panel: classes, slots, members, news       | done    |
 
 Every page is available in English, Russian and Chinese via the header switcher
@@ -167,10 +188,10 @@ Every page is available in English, Russian and Chinese via the header switcher
 | `admin_applications`  | request, motivation, status, reviewer, decision note                   |
 | `auth_sessions`       | SHA-256 hash of the cookie token, expiry, revocation                   |
 | `audit_log`           | append-only trail: who registered, logged in, approved or rejected what |
-| `extra_classes`       | code (unique, upper-case), title, description, category, teacher, capacity, draft/published/archived |
+| `extra_classes`       | code (unique, upper-case), title, description, optional `i18n` JSON (per-locale overrides), category, teacher, capacity, draft/published/archived |
 | `class_memberships`   | one role per person per club: `visitor` (self-joined) or `member` (promoted by staff) |
 | `class_meetings`      | weekly slot per class: weekday 0-6, start/end time, room, note, audience `everyone`/`members` |
-| `news_posts`          | title, body, optional club, audience `public`/`members`, author, publication timestamp |
+| `news_posts`          | title, body, optional `excerpt`, optional `image_url`, optional `i18n` JSON, optional club, audience `public`/`members`, author, publication timestamp |
 
 Roles are `student`, `admin` and `superadmin` (the "main admin"). A student self-registers
 as `student`; becoming an `admin` happens either through an application approved by a

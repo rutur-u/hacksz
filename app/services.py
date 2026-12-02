@@ -371,6 +371,29 @@ def join_class(db: Session, class_id: int, user: User) -> ClassMembership:
     return membership
 
 
+def leave_class(db: Session, class_id: int, user: User) -> None:
+    """A signed-in person removes their own membership (visitor or member)."""
+    membership = db.scalar(
+        select(ClassMembership).where(
+            ClassMembership.class_id == class_id,
+            ClassMembership.user_id == user.id,
+        )
+    )
+    if membership is None:
+        raise MembershipNotFound(user.id)
+
+    log_event(
+        db,
+        actor_id=user.id,
+        action="class_membership.left",
+        entity_type="class_membership",
+        entity_id=membership.id,
+        payload={"class_id": class_id, "role": membership.role.value},
+    )
+    db.delete(membership)
+    db.commit()
+
+
 def set_membership_role(
     db: Session, class_id: int, target_user_id: int, actor: User, role: ClubRole
 ) -> ClassMembership:
@@ -437,6 +460,7 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         code=code,
         title=payload.title.strip(),
         description=_clean(payload.description),
+        i18n=_clean(payload.i18n) or None,
         category=_clean(payload.category),
         teacher_name=payload.teacher_name.strip(),
         capacity=payload.capacity,
@@ -657,6 +681,9 @@ def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPo
     post = NewsPost(
         title=payload.title.strip(),
         body=payload.body.strip(),
+        excerpt=_clean(payload.excerpt),
+        image_url=_clean(payload.image_url),
+        i18n=_clean(payload.i18n) or None,
         class_id=payload.class_id,
         audience=payload.audience,
         author_id=actor.id,
@@ -696,6 +723,9 @@ def update_news(
     for field in ("title", "body"):
         if changes.get(field) is not None:
             changes[field] = changes[field].strip()
+    for field in ("excerpt", "image_url"):
+        if field in changes:
+            changes[field] = _clean(changes[field])
     for field, value in changes.items():
         setattr(post, field, value)
 

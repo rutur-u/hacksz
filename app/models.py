@@ -210,6 +210,9 @@ class ExtraClass(Base):
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str | None] = mapped_column(Text)
+    # Per-locale overrides for `title` and `description`. Null is fine; the
+    # values above become the primary language (usually English).
+    i18n: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     category: Mapped[str | None] = mapped_column(String(80))
     teacher_name: Mapped[str] = mapped_column(String(120))
     capacity: Mapped[int | None]
@@ -306,6 +309,11 @@ class NewsPost(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text)
+    excerpt: Mapped[str | None] = mapped_column(String(320))
+    image_url: Mapped[str | None] = mapped_column(String(500))
+    # Per-locale overrides for `title`, `body`, `excerpt`. Null falls back to
+    # the plain columns above (English primary).
+    i18n: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     class_id: Mapped[int | None] = mapped_column(
         ForeignKey("extra_classes.id", ondelete="CASCADE"), index=True
     )

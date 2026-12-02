@@ -1,28 +1,146 @@
-import { getMe, state } from "./api.js";
+import { WEEKDAYS, escapeHtml, formatTime, getMe, request, state } from "./api.js";
 
 const mount = document.querySelector("#my-classes");
+const toggle = document.querySelector("#view-toggle");
+let view = "calendar"; // "calendar" | "list"
+let cached = null;
 
-function render(session) {
-  if (!session?.user) {
-    mount.innerHTML = `
-      <section class="empty-panel">
-        <h2>Sign in to see your classes</h2>
-        <p>Your personal class list is connected to your student account.</p>
-        <a class="btn btn-primary" href="/register?next=%2Fmy-classes#login">Sign in</a>
-      </section>`;
-    return;
-  }
-  mount.innerHTML = `
+// Weekday keys 0..6 per the database (Mon..Sun), matching WEEKDAYS in api.js.
+const ORDER = [0, 1, 2, 3, 4, 5, 6];
+
+function weekdayShort(weekday) {
+  return (WEEKDAYS[weekday] ?? `Day ${weekday}`).slice(0, 3);
+}
+function weekdayLong(weekday) {
+  return WEEKDAYS[weekday] ?? weekdayShort(weekday);
+}
+
+function emptyState() {
+  return `
     <section class="empty-panel">
-      <p class="eyebrow">Backend connection pending</p>
-      <h2>Your personal class list is not available yet</h2>
-      <p>The current API does not provide a way to read your own memberships, so this page cannot show an accurate schedule yet. No placeholder classes are being displayed.</p>
-      <p>You can still browse the catalogue and join published classes as a visitor.</p>
+      <h2>You haven't joined any classes yet</h2>
+      <p>Browse the catalogue and join the clubs you want to attend.</p>
       <a class="btn btn-primary" href="/classes">Browse classes</a>
     </section>`;
 }
 
-window.addEventListener("auth:changed", (event) => render(event.detail));
-getMe().then(render).catch((error) => {
-  mount.innerHTML = state(error.message, "error");
+function signInState() {
+  return `
+    <section class="empty-panel">
+      <h2>Sign in to see your schedule</h2>
+      <p>Your personal weekly schedule is connected to your student account.</p>
+      <a class="btn btn-primary" href="/register?next=%2Fmy-classes#login">Sign in</a>
+    </section>`;
+}
+
+function groupMeetingsByWeekday(classList) {
+  const byDay = Object.fromEntries(ORDER.map((d) => [d, []]));
+  for (const course of classList.items) {
+    for (const meeting of course.meetings) {
+      (byDay[meeting.weekday] || []).push({ course, meeting });
+    }
+  }
+  for (const day of ORDER) {
+    byDay[day].sort((a, b) => a.meeting.start_time.localeCompare(b.meeting.start_time));
+  }
+  return byDay;
+}
+
+function calendarView(classList) {
+  const byDay = groupMeetingsByWeekday(classList);
+  const hasAny = classList.items.some((c) => c.meetings.length);
+  if (!hasAny) {
+    return `<section class="empty-panel"><h2>No meetings scheduled yet</h2><p>Joined classes will appear here once staff set weekly meeting times.</p></section>`;
+  }
+  return `
+    <div class="calendar-grid" role="grid" aria-label="Your weekly schedule">
+      ${ORDER.map((day) => `
+        <div class="calendar-col" role="column">
+          <div class="calendar-col-head">${escapeHtml(weekdayShort(day))}</div>
+          <div class="calendar-cells">
+            ${byDay[day].map(({ course, meeting }) => `
+              <article class="calendar-event" style="--class-tint: ${tintFor(course)}">
+                <span class="calendar-time">${escapeHtml(formatTime(meeting.start_time))}</span>
+                <strong class="calendar-title">${escapeHtml(course.title)}</strong>
+                <span class="calendar-room">${escapeHtml(meeting.room || "Room TBD")}</span>
+                ${meeting.audience === "members" ? '<span class="pill">Members</span>' : ""}
+              </article>`).join("")}
+          </div>
+        </div>`).join("")}
+    </div>`;
+}
+
+function listView(classList) {
+  if (!classList.items.length) return emptyState();
+  const html = classList.items.map((course) => {
+    const sorted = [...course.meetings].sort(
+      (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
+    const meetings = sorted.length
+      ? sorted.map((m) => `
+        <li>
+          <strong>${escapeHtml(weekdayLong(m.weekday))}</strong>
+          <span>${escapeHtml(formatTime(m.start_time))}–${escapeHtml(formatTime(m.end_time))}</span>
+          ${m.room ? `<span>${escapeHtml(m.room)}</span>` : '<span class="muted">Room TBD</span>'}
+          ${m.audience === "members" ? '<span class="pill">Members only</span>' : ""}
+        </li>`).join("")
+      : `<li class="muted">No weekly meeting slots yet.</li>`;
+    return `
+      <article class="list-row">
+        <div class="list-row-main">
+          <div class="list-row-title">
+            <h3><a href="/classes/${course.id}">${escapeHtml(course.title)}</a></h3>
+            ${course.viewer_role ? `<span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(course.viewer_role === "member" ? "Member" : "Visitor")}</span>` : ""}
+            <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
+          </div>
+          <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}</p>
+          <ul class="schedule-list">${meetings}</ul>
+        </div>
+      </article>`;
+  }).join("");
+  return `<div class="admin-list">${html}</div>`;
+}
+
+// Deterministic colour tint per class id so cards are distinguishable.
+function tintFor(course) {
+  const palette = ["#a26283", "#6b4a63", "#4a6b5a", "#8a6b4a", "#5a4a6b", "#6b5a4a"];
+  return palette[course.id % palette.length];
+}
+
+function render(classList) {
+  cached = classList;
+  toggle.hidden = !classList?.items?.length;
+  mount.innerHTML = classList.items.length
+    ? (view === "calendar" ? calendarView(classList) : listView(classList))
+    : emptyState();
+}
+
+toggle?.addEventListener("click", () => {
+  view = view === "calendar" ? "list" : "calendar";
+  toggle.textContent = view === "calendar" ? "List view" : "Calendar view";
+  if (cached) render(cached);
 });
+
+window.addEventListener("auth:changed", () => load());
+
+async function load() {
+  mount.innerHTML = state("Checking your schedule…");
+  let session;
+  try {
+    session = await getMe();
+  } catch {
+    mount.innerHTML = signInState();
+    return;
+  }
+  if (!session?.user) {
+    mount.innerHTML = signInState();
+    return;
+  }
+  try {
+    const data = await request("/api/classes/mine");
+    render(data);
+  } catch (error) {
+    mount.innerHTML = state(error.message, "error");
+  }
+}
+
+load();

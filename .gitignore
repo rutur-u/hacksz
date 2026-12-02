@@ -26,3 +26,7 @@ Thumbs.db
 # Local configuration
 .env
 .env.*
+
+# User-uploaded news images (Render filesystem is ephemeral; keep the folder)
+app/static/uploads/*
+!app/static/uploads/.gitkeep

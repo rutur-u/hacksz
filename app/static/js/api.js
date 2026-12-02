@@ -48,6 +48,34 @@ export async function request(path, { method = "GET", body } = {}) {
   return payload;
 }
 
+export async function upload(path, file, fieldName = "image") {
+  const form = new FormData();
+  form.append(fieldName, file);
+  const response = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { Accept: "application/json" },
+    body: form,
+  });
+  let payload = null;
+  const text = await response.text();
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = text;
+    }
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      detailMessage(payload, `Upload failed (${response.status})`),
+      response.status,
+      payload,
+    );
+  }
+  return payload;
+}
+
 let mePromise = null;
 
 export function getMe(force = false) {

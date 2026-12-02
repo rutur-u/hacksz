@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models import (
     ApplicationStatus,
@@ -181,6 +181,8 @@ class ClassCreate(BaseModel):
     teacher_name: str = Field(min_length=2, max_length=120)
     capacity: int | None = Field(default=None, ge=1, le=1000)
     status: ClassStatus = ClassStatus.DRAFT
+    # Optional per-locale overrides, e.g. {"ru": {"title": "...", "description": "..."}}
+    i18n: dict[str, dict[str, str]] | None = None
 
 
 class ClassUpdate(BaseModel):
@@ -190,6 +192,7 @@ class ClassUpdate(BaseModel):
     teacher_name: str | None = Field(default=None, min_length=2, max_length=120)
     capacity: int | None = Field(default=None, ge=1, le=1000)
     status: ClassStatus | None = None
+    i18n: dict[str, dict[str, str]] | None = None
 
 
 class ClassOut(ORMModel):
@@ -205,6 +208,9 @@ class ClassOut(ORMModel):
     created_at: datetime
     updated_at: datetime
     meetings: list[MeetingOut]
+    i18n: dict[str, dict[str, str]] | None = None
+    # The signed-in viewer's role in this class ("member"/"visitor") or null.
+    viewer_role: ClubRole | None = None
 
 
 class ClassList(BaseModel):
@@ -234,8 +240,12 @@ class MembershipList(BaseModel):
 class NewsCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     body: str = Field(min_length=10, max_length=20000)
+    excerpt: str | None = Field(default=None, max_length=320)
+    image_url: str | None = Field(default=None, max_length=500)
     class_id: int | None = Field(default=None, ge=1)
     audience: NewsAudience = NewsAudience.PUBLIC
+    # Optional per-locale overrides
+    i18n: dict[str, dict[str, str]] | None = None
 
     @model_validator(mode="after")
     def _members_news_needs_a_club(self) -> NewsCreate:
@@ -243,24 +253,40 @@ class NewsCreate(BaseModel):
             raise ValueError("class_id is required for members-only news")
         return self
 
+    @field_validator("image_url")
+    @classmethod
+    def _validate_image_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if value and not (value.startswith("http://") or value.startswith("https://") or value.startswith("/")):
+            raise ValueError("image_url must be an absolute URL or begin with /")
+        return value or None
+
 
 class NewsUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=160)
     body: str | None = Field(default=None, min_length=10, max_length=20000)
+    excerpt: str | None = Field(default=None, max_length=320)
+    image_url: str | None = Field(default=None, max_length=500)
     class_id: int | None = Field(default=None, ge=1)
     audience: NewsAudience | None = None
+    i18n: dict[str, dict[str, str]] | None = None
 
 
 class NewsOut(ORMModel):
     id: int
     title: str
     body: str
+    excerpt: str | None
+    image_url: str | None
     class_id: int | None
     audience: NewsAudience
     author_id: int | None
     published_at: datetime
     created_at: datetime
     updated_at: datetime
+    i18n: dict[str, dict[str, str]] | None = None
 
 
 class NewsList(BaseModel):

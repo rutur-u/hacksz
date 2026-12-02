@@ -41,6 +41,16 @@ def _member_class_ids(db: Session, user: User | None) -> set[int]:
     )
 
 
+def _roles_by_class(db: Session, user: User | None) -> dict[int, ClubRole]:
+    """Map class_id -> the viewer's role, for classes they joined."""
+    if user is None:
+        return {}
+    rows = db.scalars(
+        select(ClassMembership).where(ClassMembership.user_id == user.id)
+    ).all()
+    return {row.class_id: row.role for row in rows}
+
+
 def _can_see_meeting(
     meeting: schemas.MeetingOut, user: User | None, member_class_ids: set[int]
 ) -> bool:
@@ -54,7 +64,10 @@ def _can_see_meeting(
 
 
 def _class_out(
-    course: ExtraClass, user: User | None, member_class_ids: set[int]
+    course: ExtraClass,
+    user: User | None,
+    member_class_ids: set[int],
+    roles_by_class: dict[int, ClubRole] | None = None,
 ) -> schemas.ClassOut:
     payload = schemas.ClassOut.model_validate(course)
     payload.meetings = [
@@ -62,6 +75,8 @@ def _class_out(
         for meeting in payload.meetings
         if _can_see_meeting(meeting, user, member_class_ids)
     ]
+    if roles_by_class is not None:
+        payload.viewer_role = roles_by_class.get(course.id)
     return payload
 
 
@@ -101,10 +116,54 @@ def list_classes(
         stmt.order_by(ExtraClass.created_at.desc()).limit(limit).offset(offset)
     ).all()
     member_class_ids = _member_class_ids(db, user)
+    roles_by_class = _roles_by_class(db, user)
     return schemas.ClassList(
-        items=[_class_out(course, user, member_class_ids) for course in classes],
+        items=[_class_out(course, user, member_class_ids, roles_by_class) for course in classes],
         total=total,
     )
+
+
+@router.get("/mine", response_model=schemas.ClassList)
+def my_classes(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> schemas.ClassList:
+    """All classes the signed-in person has joined, with weekly meetings.
+
+    Visitors and members both see their schedule; meetings with audience=members
+    are hidden from rows where the person is only a visitor.
+    """
+    memberships = db.scalars(
+        select(ClassMembership)
+        .where(ClassMembership.user_id == user.id)
+        .order_by(ClassMembership.created_at)
+    ).all()
+
+    if not memberships:
+        return schemas.ClassList(items=[], total=0)
+
+    class_ids = [m.class_id for m in memberships]
+    role_by_class = {m.class_id: m.role for m in memberships}
+
+    classes = db.scalars(
+        select(ExtraClass)
+        .where(ExtraClass.id.in_(class_ids))
+        .order_by(ExtraClass.created_at)
+    ).all()
+
+    items: list[schemas.ClassOut] = []
+    for course in classes:
+        payload = schemas.ClassOut.model_validate(course)
+        payload.viewer_role = role_by_class.get(course.id)
+        if role_by_class.get(course.id) == ClubRole.VISITOR:
+            payload.meetings = [
+                meeting
+                for meeting in payload.meetings
+                if meeting.audience != MeetingAudience.MEMBERS
+            ]
+        items.append(payload)
+
+    return schemas.ClassList(items=items, total=len(items))
 
 
 @router.get("/{class_id}", response_model=schemas.ClassOut)
@@ -118,7 +177,7 @@ def get_class(
         course.status != ClassStatus.PUBLISHED and not _is_staff(user)
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
-    return _class_out(course, user, _member_class_ids(db, user))
+    return _class_out(course, user, _member_class_ids(db, user), _roles_by_class(db, user))
 
 
 @router.post("", response_model=schemas.ClassOut, status_code=status.HTTP_201_CREATED)
@@ -260,6 +319,21 @@ def join_class(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="You already have a role in this class",
+        ) from exc
+
+
+@router.delete("/{class_id}/membership", status_code=status.HTTP_204_NO_CONTENT)
+def leave_class(
+    class_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """A signed-in person leaves a class they previously joined."""
+    try:
+        services.leave_class(db, class_id, user)
+    except services.MembershipNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="You are not in this class"
         ) from exc
 
 

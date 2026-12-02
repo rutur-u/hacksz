@@ -3,6 +3,11 @@
 Create the first main admin (superadmin) before anyone can approve admin requests::
 
     python -m app.cli create-superadmin --email boss@uni.edu --name "Main Admin"
+
+Seed the catalogue with realistic published classes, meetings and news before
+the first visitors arrive (idempotent — safe to re-run)::
+
+    python -m app.cli seed --admin-email boss@uni.edu --admin-password changeme-now
 """
 
 from __future__ import annotations
@@ -10,13 +15,145 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+from datetime import time
 
 from sqlalchemy import select
 
+from app import schemas, services
 from app.db import SessionLocal
-from app.models import Role, User, UserStatus
+from app.models import (
+    ClassStatus,
+    ExtraClass,
+    MeetingAudience,
+    NewsAudience,
+    NewsPost,
+    Role,
+    User,
+    UserStatus,
+)
 from app.security import hash_password
 from app.services import normalize_email
+
+
+# --- Seed catalogue --------------------------------------------------------
+
+SEED_CLASSES = [
+    ("ROBOTICS", "Robotics Club", "Engineering", "Prof. Wei Chen", 30,
+     "Build and program autonomous robots for campus competitions. Open to all skill levels.",
+     [(0, time(18, 30), time(20, 0), "Lab A204")]),
+    ("BADMINTON", "Badminton Club", "Sports", "Coach Lin", 40,
+     "Weekly training and friendly matches for players from beginner to varsity level.",
+     [(1, time(19, 0), time(21, 0), "Gymnasium"), (4, time(19, 0), time(21, 0), "Gymnasium")]),
+    ("PHOTO", "Photography Club", "Arts", "Ms. Sarah Liu", 25,
+     "Landscape, portrait and event photography with campus darkroom access.",
+     [(2, time(18, 0), time(19, 30), "Arts Building 301")]),
+    ("DEBATE", "Debate Society", "Humanities", "Dr. Alex Petrov", 20,
+     "Inter-varsity parliamentary debate training; weekly topic and mock rounds.",
+     [(3, time(19, 0), time(21, 0), "Hall B-12")]),
+    ("CHESS", "Chess Club", "Sports", "Mr. Ivan Sokolov", 24,
+     "Casual play, blitz tournaments and coaching from senior players.",
+     [(5, time(16, 0), time(18, 0), "Student Center 2F")]),
+    ("CALLIG", "Calligraphy & Brush Art", "Arts", "Ms. Jing Zhou", 20,
+     "Chinese and modern calligraphy; materials provided for first sessions.",
+     [(2, time(16, 0), time(17, 30), "Arts Building 105")]),
+    ("BASKETBALL", "Basketball Club", "Sports", "Coach Wang", 50,
+     "Men's and women's teams, open training and intramural league games.",
+     [(4, time(17, 0), time(19, 0), "Outdoor Court 1"), (6, time(9, 0), time(11, 0), "Outdoor Court 1")]),
+    ("AILAB", "AI & Coding Lab", "Engineering", "Prof. Maria Gonzalez", 35,
+     "Hands-on workshops in Python, machine learning and building small AI projects.",
+     [(1, time(18, 0), time(20, 0), "Lab C310")]),
+    ("CHORUS", "Campus Chorus", "Arts", "Ms. Elena Park", 45,
+     "All-voice choir preparing for the winter concert; sight-reading welcome.",
+     [(3, time(18, 0), time(20, 0), "Music Hall")]),
+    ("YOGA", "Yoga & Wellbeing", "Wellness", "Ms. Tina Huang", 30,
+     "Vinyasa and restorative yoga to balance study stress; bring your own mat.",
+     [(0, time(17, 30), time(18, 30), "Studio 1"), (2, time(17, 30), time(18, 30), "Studio 1")]),
+    ("DRAMA", "Drama Troupe", "Arts", "Mr. Oscar Smith", 22,
+     "Acting, improv and scene work culminating in a spring campus production.",
+     [(5, time(18, 0), time(20, 30), "Theater Annex")]),
+    ("VOLLEYBALL", "Volleyball Club", "Sports", "Coach Li", 36,
+     "Recreational and competitive volleyball; beginners learn the basics in warm-up sessions.",
+     [(4, time(17, 0), time(19, 0), "Gymnasium")]),
+]
+
+SEED_NEWS = [
+    ("Clubs week kicks off on campus",
+     "Browse the catalogue and join any club in two clicks during Clubs Week. Staff are at the info desk in the Student Center to help you get started.",
+     "Clubs Week is here — join a club in two clicks."),
+    ("Robotics Club takes 2nd place at city meet",
+     "Congratulations to the Robotics Club on finishing second at this weekend's city competition. Their next meeting is open to new members.",
+     "Our robotics team returns with a city-wide prize."),
+    ("Winter concert tickets now open",
+     "The Campus Chorus and Drama Troupe are performing together on December 18. Sign up for the chorus or drama troupe to take part, or watch the show from the audience.",
+     "December 18: chorus and drama take the stage together."),
+    ("New AI Lab workshop: build your first chatbot",
+     "The AI & Coding Lab is running a beginner workshop this Tuesday. No prior experience needed — bring a laptop and leave with a working chatbot.",
+     "Beginner AI workshop this Tuesday — laptop required, experience not."),
+]
+
+
+def _get_or_create_admin(email: str, password: str | None) -> User:
+    normalized = normalize_email(email)
+    with SessionLocal() as db:
+        existing = db.scalar(select(User).where(User.email == normalized))
+        if existing is not None:
+            if existing.role not in (Role.ADMIN, Role.SUPERADMIN):
+                raise SystemExit(f"{email} exists but is not an admin/staff account")
+            return existing
+        if not password:
+            raise SystemExit(
+                f"No staff account for {email}. Run create-superadmin first, or pass --admin-password."
+            )
+        user = User(
+            email=normalized,
+            full_name="Seed Admin",
+            password_hash=hash_password(password),
+            role=Role.SUPERADMIN,
+            status=UserStatus.ACTIVE,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+
+
+def seed_catalogue(admin_email: str, admin_password: str | None) -> None:
+    actor = _get_or_create_admin(admin_email, admin_password)
+
+    with SessionLocal() as db:
+        created_classes = 0
+        for code, title, category, teacher, capacity, description, meetings in SEED_CLASSES:
+            if db.scalar(select(ExtraClass.id).where(ExtraClass.code == code)) is not None:
+                continue
+            course = services.create_class(
+                db, actor, schemas.ClassCreate(
+                    code=code, title=title, description=description, category=category,
+                    teacher_name=teacher, capacity=capacity, status=ClassStatus.PUBLISHED,
+                )
+            )
+            for weekday, start, end, room in meetings:
+                services.create_meeting(
+                    db, course.id, actor, schemas.MeetingCreate(
+                        weekday=weekday, start_time=start, end_time=end,
+                        room=room, audience=MeetingAudience.EVERYONE,
+                    )
+                )
+            created_classes += 1
+
+        created_news = 0
+        for title, body, excerpt in SEED_NEWS:
+            if db.scalar(select(NewsPost.id).where(NewsPost.title == title)) is not None:
+                continue
+            services.create_news(
+                db, actor, schemas.NewsCreate(
+                    title=title, body=body, excerpt=excerpt,
+                    audience=NewsAudience.PUBLIC,
+                )
+            )
+            created_news += 1
+
+    print(f"Seed complete: {created_classes} new classes, {created_news} new news posts.")
+    print("(Items that already existed were skipped — the command is idempotent.)")
 
 
 def create_superadmin(email: str, full_name: str, password: str) -> User:
@@ -51,15 +188,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="Management commands")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    seed = subparsers.add_parser("create-superadmin", help="Create the main admin account")
-    seed.add_argument("--email", required=True)
-    seed.add_argument("--name", required=True, dest="full_name")
-    seed.add_argument("--password", help="Omit to be prompted securely")
+    admin_parser = subparsers.add_parser("create-superadmin", help="Create the main admin account")
+    admin_parser.add_argument("--email", required=True)
+    admin_parser.add_argument("--name", required=True, dest="full_name")
+    admin_parser.add_argument("--password", help="Omit to be prompted securely")
+
+    seed_parser = subparsers.add_parser("seed", help="Seed the catalogue with demo classes and news")
+    seed_parser.add_argument("--admin-email", required=True)
+    seed_parser.add_argument("--admin-password", help="Create the admin if missing; omit to require an existing account")
 
     args = parser.parse_args(argv)
     if args.command == "create-superadmin":
         user = create_superadmin(args.email, args.full_name, args.password or _prompt_password())
         print(f"Superadmin created: {user.email} (id={user.id})")
+    elif args.command == "seed":
+        seed_catalogue(args.admin_email, args.admin_password)
     return 0
 
 

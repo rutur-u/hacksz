@@ -3,6 +3,7 @@ import {
   escapeHtml,
   formatTime,
   getMe,
+  refreshMe,
   request,
   setBusy,
   state,
@@ -13,20 +14,29 @@ const mount = document.querySelector("#class-detail");
 const classId = Number(page.dataset.classId);
 let course = null;
 let session = null;
-let membership = null;
-let roleUnavailable = false;
 let joinMessage = "";
+let leaveMessage = "";
+
+function roleLabel(role) {
+  return role === "member" ? "Member" : "Visitor";
+}
 
 function joinArea() {
   const next = encodeURIComponent(`/classes/${classId}`);
   if (!session?.user) {
     return `<a class="btn btn-primary" href="/register?next=${next}#login">Sign in to join</a>`;
   }
-  if (membership) {
-    return state(`You joined this class as a ${membership.role}.`, "success");
-  }
-  if (roleUnavailable) {
-    return state("You already have a role in this class. The exact role is not available from this public endpoint.", "info");
+  if (course.viewer_role) {
+    return `
+      <div class="membership-card">
+        <p class="muted">You are in this class as</p>
+        <span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(roleLabel(course.viewer_role))}</span>
+        ${course.viewer_role === "visitor"
+          ? '<p class="muted">Class staff can promote visitors to members for full access.</p>'
+          : '<p class="muted">You have full access to this class.</p>'}
+        <button class="btn btn-ghost" type="button" data-leave-class>Leave this class</button>
+        ${leaveMessage ? state(leaveMessage, "error") : ""}
+      </div>`;
   }
   if (course.status !== "published") {
     return state("This class is not open for joining.", "info");
@@ -82,21 +92,40 @@ function render() {
 async function join(button) {
   setBusy(button, true, "Joining…");
   joinMessage = "";
+  leaveMessage = "";
   try {
-    membership = await request(`/api/classes/${classId}/membership`, { method: "POST" });
+    const membership = await request(`/api/classes/${classId}/membership`, { method: "POST" });
+    course.viewer_role = membership.role;
+    await refreshMe();
   } catch (error) {
-    if (error.status === 409 && error.message.includes("already have a role")) {
-      roleUnavailable = true;
-    } else {
-      joinMessage = error.message;
-    }
+    joinMessage = error.message;
+  }
+  render();
+}
+
+async function leave(button) {
+  if (!window.confirm("Leave this class? Your schedule will no longer include it.")) return;
+  setBusy(button, true, "Leaving…");
+  leaveMessage = "";
+  joinMessage = "";
+  try {
+    await request(`/api/classes/${classId}/membership`, { method: "DELETE" });
+    course.viewer_role = null;
+    await refreshMe();
+  } catch (error) {
+    leaveMessage = error.message;
   }
   render();
 }
 
 mount.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-join-class]");
-  if (button) join(button);
+  const joinButton = event.target.closest("[data-join-class]");
+  if (joinButton) {
+    join(joinButton);
+    return;
+  }
+  const leaveButton = event.target.closest("[data-leave-class]");
+  if (leaveButton) leave(leaveButton);
 });
 
 async function load() {
@@ -117,8 +146,6 @@ async function load() {
 
 window.addEventListener("auth:changed", (event) => {
   session = event.detail;
-  membership = null;
-  roleUnavailable = false;
   if (course) render();
 });
 
