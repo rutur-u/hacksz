@@ -23,3 +23,10 @@ elif DATABASE_URL.startswith("postgres://"):
 SESSION_COOKIE_NAME = "ec_session"
 SESSION_TTL = timedelta(days=14)
 COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "0") == "1"
+
+# GoatCounter site code (for example "smbuclubs"). Empty disables the beacon,
+# so local development and tests never report page views.
+GOATCOUNTER_CODE = os.getenv("GOATCOUNTER_CODE", "").strip()
+
+# Public base URL of the deployed site, used for sitemap and OG absolute URLs.
+SITE_URL = os.getenv("SITE_URL", "https://campus-extra-classes.onrender.com").rstrip("/")

@@ -2,6 +2,8 @@
   "site.name": "Campus Extra Classes",
   "site.description": "Find, join and manage extra classes at the university.",
   "site.footer": "Student project · skeleton build, features in progress",
+  "site.og_title": "smbuclubs — Every extra class on campus, in one place",
+  "site.og_desc": "Browse, join and organise extracurricular clubs at the university.",
   "common.skip_to_content": "Skip to content",
   "common.back_home": "Back to main page",
   "common.planned": "Planned",
@@ -109,5 +111,11 @@
   "month.9": "Sep",
   "month.10": "Oct",
   "month.11": "Nov",
-  "month.12": "Dec"
+  "month.12": "Dec",
+  "error.not_found.title": "Page not found",
+  "error.not_found.message": "We could not find the page you were looking for. It may have moved or never existed.",
+  "error.server.title": "Something went wrong",
+  "error.server.message": "An unexpected error happened on the server. Try again in a moment.",
+  "error.back_home": "Back home",
+  "error.browse_classes": "Browse classes"
 }

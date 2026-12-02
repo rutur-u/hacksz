@@ -2,6 +2,8 @@
   "site.name": "校园课外课程",
   "site.description": "查找、加入并管理大学课外课程。",
   "site.footer": "学生项目 · 基础版本，更多功能正在开发中",
+  "site.og_title": "smbuclubs — 校园每一个社团，尽在此处",
+  "site.og_desc": "浏览、加入并管理大学的课外社团。",
   "common.skip_to_content": "跳转到主要内容",
   "common.back_home": "返回首页",
   "common.planned": "计划功能",
@@ -109,5 +111,11 @@
   "month.9": "9月",
   "month.10": "10月",
   "month.11": "11月",
-  "month.12": "12月"
+  "month.12": "12月",
+  "error.not_found.title": "页面未找到",
+  "error.not_found.message": "我们找不到你想访问的页面，它可能已被移动或不存在。",
+  "error.server.title": "出错了",
+  "error.server.message": "服务器发生了意外错误，请稍后再试。",
+  "error.back_home": "返回首页",
+  "error.browse_classes": "浏览社团"
 }

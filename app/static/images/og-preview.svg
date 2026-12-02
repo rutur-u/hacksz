@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-label="smbuclubs preview">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f4f8"/>
+      <stop offset="1" stop-color="#e4d6e0"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6b4a63"/>
+      <stop offset="1" stop-color="#a26283"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="640" fill="url(#bg)"/>
+  <circle cx="260" cy="200" r="110" fill="#fbf5fa" stroke="#d4b6c4" stroke-width="4"/>
+  <circle cx="350" cy="180" r="32" fill="#2b2b2f"/>
+  <circle cx="170" cy="180" r="32" fill="#2b2b2f"/>
+  <ellipse cx="260" cy="250" rx="55" ry="40" fill="#2b2b2f"/>
+  <rect x="120" y="440" width="960" height="6" rx="3" fill="url(#band)"/>
+  <rect x="120" y="465" width="820" height="6" rx="3" fill="#b88a9c"/>
+  <text x="120" y="375" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="88" font-weight="700" fill="#2b2b2f">smbu<span fill="#a26283">clubs</span></text>
+  <text x="120" y="415" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="24" font-weight="500" fill="#6b5a63">Every extra class on campus, in one place.</text>
+  <g font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="14" fill="#6b5a63">
+    <rect x="120" y="510" width="120" height="42" rx="8" fill="#2b2b2f"/>
+    <text x="180" y="538" fill="#fbf5fa" text-anchor="middle" font-size="16" font-weight="600">Browse clubs</text>
+  </g>
+</svg>

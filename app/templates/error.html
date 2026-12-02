@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}{{ error_code }} · {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <p class="eyebrow">{{ error_code }}</p>
+  <h1>{{ error_title }}</h1>
+  <p class="lead">{{ error_message }}</p>
+  <div class="row-actions">
+    <a class="btn btn-primary" href="/">{{ t('error.back_home') }}</a>
+    {% if error_code == 404 %}
+    <a class="btn btn-ghost" href="/classes">{{ t('error.browse_classes') }}</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

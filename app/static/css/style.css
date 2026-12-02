@@ -2073,3 +2073,160 @@ textarea:disabled {
   color: #fff;
   background: var(--accent);
 }
+
+/* ---------- News image & admin news form additions ---------- */
+
+.news-image {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  display: block;
+}
+
+.news-thumb {
+  width: 80px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-right: 14px;
+  float: left;
+  box-shadow: var(--shadow-sm);
+}
+
+.news-image-preview {
+  margin-top: 8px;
+  min-height: 0;
+}
+
+.news-image-preview img {
+  border-radius: 10px;
+  max-width: 160px;
+  display: block;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Force admin list rows to clear the thumbnail float */
+.list-row::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+/* ---------- My classes: calendar + toolbar ---------- */
+
+.schedule-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.calendar-col {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.calendar-col-head {
+  font-weight: 650;
+  text-align: center;
+  padding: 10px 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.calendar-cells {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px;
+}
+
+.calendar-event {
+  border-left: 3px solid var(--class-tint, var(--accent));
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 8px 10px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calendar-time {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent-ink);
+}
+
+.calendar-title {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.calendar-room {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .calendar-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .calendar-col {
+    min-height: 160px;
+  }
+}
+
+@media (max-width: 420px) {
+  .calendar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Class detail: membership card ---------- */
+
+.membership-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.pill-member {
+  background: #e3efe7;
+  color: #2f6b45;
+}
+
+.pill-visitor {
+  background: #f1ece2;
+  color: #7a5a1f;
+}
+
+/* ---------- Admin: image URL row ---------- */
+
+.image-url-row {
+  display: flex;
+  gap: 8px;
+}
+
+.image-url-row input {
+  flex: 1 1 auto;
+}

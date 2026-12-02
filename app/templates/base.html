@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site_name }}{% endblock %}</title>
   <meta name="description" content="{{ t('site.description') }}">
+  <meta property="og:site_name" content="smbuclubs">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{% block og_title %}{{ t('site.og_title') }}{% endblock %}">
+  <meta property="og:description" content="{% block og_desc %}{{ t('site.og_desc') }}{% endblock %}">
+  <meta property="og:image" content="{{ url_for('static', path='images/og-preview.svg') }}">
+  <meta property="og:locale" content="{{ locale }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ url_for('static', path='images/og-preview.svg') }}">
   <link rel="icon" href="{{ url_for('static', path='images/smbu-favicon.ico') }}">
   <script>
     (function () {
@@ -96,6 +104,10 @@
   </footer>
 
   <script type="module" src="{{ url_for('static', path='js/site.js') }}"></script>
+  {% if goatcounter_code %}
+  <script data-goatcounter="https://{{ goatcounter_code }}.goatcounter.com/count"
+          async src="https://gc.zgo.at/count.js"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

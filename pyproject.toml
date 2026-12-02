@@ -1,3 +1,18 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+exclude = ["alembic/versions", ".venv", "build", "dist"]
+
+[tool.ruff.lint]
+# F = pyflakes (real bugs: undefined names, unused imports, redefinitions)
+# E = pycodestyle errors, W = warnings. Skip line-length noise with per-file ignore.
+select = ["F", "E", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+

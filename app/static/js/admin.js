@@ -8,6 +8,7 @@ import {
   request,
   setBusy,
   state,
+  upload,
 } from "./api.js";
 
 const access = document.querySelector("#admin-access");
@@ -121,15 +122,20 @@ function renderMeetings() {
 function renderNews() {
   newsList.innerHTML = newsItems.length ? newsItems.map((post) => {
     const course = classes.find((item) => item.id === post.class_id);
+    const imageThumb = post.image_url
+      ? `<img class="news-thumb" src="${escapeHtml(post.image_url)}" alt="" loading="lazy" decoding="async" width="80" height="60">`
+      : "";
     return `
       <article class="list-row">
         <div class="list-row-main">
+          ${imageThumb}
           <div class="list-row-title">
             <h3>${escapeHtml(post.title)}</h3>
             <span class="pill">${post.audience === "members" ? "Members only" : "Public"}</span>
           </div>
+          ${post.excerpt ? `<p class="muted">${escapeHtml(post.excerpt)}</p>` : ""}
           <p class="pre-line">${escapeHtml(post.body)}</p>
-          <p class="muted">${escapeHtml(formatDate(post.published_at))}${course ? ` · ${escapeHtml(course.title)}` : ""}</p>
+          <p class="muted">${escapeHtml(formatDate(post.published_at))}${course ? ` · ${escapeHtml(course.title)}` : ""}${post.image_url ? ` · 🖼 image attached` : ""}</p>
         </div>
         <div class="row-actions">
           <button class="btn btn-ghost btn-sm" type="button" data-news-action="edit" data-id="${post.id}">Edit</button>
@@ -382,6 +388,39 @@ async function loadNews() {
   }
 }
 
+const newsImageInput = newsForm.elements.image_url;
+const newsImagePreview = document.querySelector("#news-image-preview");
+const newsImageFile = document.querySelector("#news-image-file");
+const newsImageUploadBtn = document.querySelector("#news-image-upload");
+const newsImageStatus = document.querySelector("#news-image-status");
+
+function updateImagePreview() {
+  const url = newsImageInput.value.trim();
+  newsImagePreview.innerHTML = url
+    ? `<img src="${escapeHtml(url)}" alt="Preview" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML=''" width="160" height="100">`
+    : "";
+}
+newsImageInput.addEventListener("input", updateImagePreview);
+
+newsImageUploadBtn.addEventListener("click", () => newsImageFile.click());
+newsImageFile.addEventListener("change", async () => {
+  const file = newsImageFile.files?.[0];
+  if (!file) return;
+  setBusy(newsImageUploadBtn, true, "Uploading…");
+  newsImageStatus.textContent = `Uploading ${file.name}…`;
+  try {
+    const result = await upload("/api/uploads", file);
+    newsImageInput.value = result.image_url;
+    updateImagePreview();
+    newsImageStatus.textContent = `Uploaded ${file.name}.`;
+  } catch (error) {
+    newsImageStatus.textContent = error.message;
+  } finally {
+    setBusy(newsImageUploadBtn, false);
+    newsImageFile.value = "";
+  }
+});
+
 newsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = new FormData(newsForm);
@@ -399,6 +438,8 @@ newsForm.addEventListener("submit", async (event) => {
       body: {
         title: data.get("title").trim(),
         body: data.get("body").trim(),
+        excerpt: optional(data.get("excerpt")),
+        image_url: optional(data.get("image_url")),
         class_id: data.get("class_id") ? Number(data.get("class_id")) : null,
         audience: data.get("audience"),
       },
@@ -406,6 +447,7 @@ newsForm.addEventListener("submit", async (event) => {
     newsForm.reset();
     newsForm.elements.id.value = "";
     document.querySelector("#news-form-title").textContent = "Create a news post";
+    updateImagePreview();
     await loadNews();
     showFeedback(id ? "News post updated." : "News post published.");
   } catch (error) {
@@ -419,6 +461,7 @@ function resetNewsForm() {
   newsForm.reset();
   newsForm.elements.id.value = "";
   document.querySelector("#news-form-title").textContent = "Create a news post";
+  updateImagePreview();
 }
 
 document.querySelector("#new-news").addEventListener("click", resetNewsForm);
@@ -433,9 +476,12 @@ newsList.addEventListener("click", async (event) => {
     newsForm.elements.id.value = post.id;
     newsForm.elements.title.value = post.title;
     newsForm.elements.body.value = post.body;
+    newsForm.elements.excerpt.value = post.excerpt ?? "";
+    newsForm.elements.image_url.value = post.image_url ?? "";
     newsForm.elements.class_id.value = post.class_id ?? "";
     newsForm.elements.audience.value = post.audience;
     document.querySelector("#news-form-title").textContent = "Edit news post";
+    updateImagePreview();
     newsForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (window.confirm(`Delete “${post.title}”?`)) {
     setBusy(button, true, "Deleting…");

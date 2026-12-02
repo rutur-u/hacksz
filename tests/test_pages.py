@@ -48,6 +48,12 @@ def test_staff_navigation_is_hidden_until_authorised() -> None:
     assert "js/site.js" in response.text
 
 
+def test_healthz_responds_for_keep_alive() -> None:
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 def test_stylesheet_is_served() -> None:
     response = client.get("/static/css/style.css")
     assert response.status_code == 200
