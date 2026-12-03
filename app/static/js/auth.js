@@ -6,6 +6,8 @@ import {
   request,
   setBusy,
   state,
+  t,
+  tf,
 } from "./api.js";
 
 const forms = document.querySelector("#auth-forms");
@@ -27,7 +29,7 @@ function showFeedback(message, kind = "success") {
 }
 
 function detailRow(label, value) {
-  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "Not provided")}</dd></div>`;
+  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || t("js.auth.not_provided"))}</dd></div>`;
 }
 
 function renderAccount(session) {
@@ -35,22 +37,25 @@ function renderAccount(session) {
   const profile = session.student_profile;
   const admin = session.admin_profile;
   const rows = [
-    detailRow("Name", user.full_name),
-    detailRow("Email", user.email),
-    detailRow("Role", user.role),
-    detailRow("Account status", user.status),
-    detailRow("Member since", formatDate(user.created_at)),
+    detailRow(t("js.auth.name"), user.full_name),
+    detailRow(t("js.auth.email"), user.email),
+    detailRow(t("js.auth.role"), user.role),
+    detailRow(t("js.auth.account_status"), user.status),
+    detailRow(t("js.auth.member_since"), formatDate(user.created_at)),
   ];
   if (profile) {
     rows.push(
-      detailRow("Student number", profile.student_number),
-      detailRow("Faculty", profile.faculty),
-      detailRow("Study year", profile.study_year),
-      detailRow("Phone", profile.phone),
+      detailRow(t("js.auth.student_number"), profile.student_number),
+      detailRow(t("js.auth.faculty"), profile.faculty),
+      detailRow(t("js.auth.study_year"), profile.study_year),
+      detailRow(t("js.auth.phone"), profile.phone),
     );
   }
   if (admin) {
-    rows.push(detailRow("Position", admin.position), detailRow("Department", admin.department));
+    rows.push(
+      detailRow(t("js.auth.position"), admin.position),
+      detailRow(t("js.auth.department"), admin.department),
+    );
   }
   accountDetails.innerHTML = `<dl class="profile-grid">${rows.join("")}</dl>`;
 }
@@ -69,7 +74,7 @@ function renderSession(session) {
 }
 
 async function loadApplications() {
-  applicationHistory.innerHTML = state("Loading your applications…");
+  applicationHistory.innerHTML = state(t("js.auth.loading_apps"));
   try {
     const data = await request("/api/admin-applications/me");
     applicationHistory.innerHTML = data.items.length
@@ -81,22 +86,22 @@ async function loadApplications() {
               <span class="pill pill-${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
             </div>
             <p>${escapeHtml(item.motivation)}</p>
-            <p class="muted">Submitted ${escapeHtml(formatDate(item.created_at))}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</p>
-            ${item.decision_note ? `<p><strong>Decision note:</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
+            <p class="muted">${escapeHtml(tf("js.auth.submitted", { date: formatDate(item.created_at) }))}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</p>
+            ${item.decision_note ? `<p><strong>${escapeHtml(t("js.auth.decision_note"))}</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
           </div>
         </article>`).join("")
-      : state("You have not submitted an administrator application.", "empty");
+      : state(t("js.auth.no_apps"), "empty");
   } catch (error) {
     applicationHistory.innerHTML = state(error.message, "error");
   }
 }
 
 async function signOut(button) {
-  setBusy(button, true, "Signing out…");
+  setBusy(button, true, t("js.auth.signing_out"));
   try {
     await request("/api/auth/logout", { method: "POST" });
     await refreshMe();
-    showFeedback("You have been signed out.");
+    showFeedback(t("js.auth.signed_out"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -108,7 +113,7 @@ loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = loginForm.querySelector("button[type=submit]");
   const data = new FormData(loginForm);
-  setBusy(button, true, "Signing in…");
+  setBusy(button, true, t("js.auth.signing_in"));
   showFeedback("");
   try {
     await request("/api/auth/login", {
@@ -116,7 +121,7 @@ loginForm.addEventListener("submit", async (event) => {
       body: { email: data.get("email"), password: data.get("password") },
     });
     await refreshMe();
-    showFeedback("Welcome back. You are now signed in.");
+    showFeedback(t("js.auth.welcome"));
     const next = new URLSearchParams(window.location.search).get("next");
     if (next?.startsWith("/") && !next.startsWith("//")) {
       window.location.assign(next);
@@ -135,7 +140,7 @@ registerForm.addEventListener("submit", async (event) => {
   const button = registerForm.querySelector("button[type=submit]");
   const data = new FormData(registerForm);
   const email = data.get("email").trim();
-  setBusy(button, true, "Creating account…");
+  setBusy(button, true, t("js.auth.creating"));
   showFeedback("");
   try {
     await request("/api/auth/register", {
@@ -152,7 +157,7 @@ registerForm.addEventListener("submit", async (event) => {
     });
     registerForm.reset();
     document.querySelector("#login-email").value = email;
-    showFeedback("Your account is ready. Sign in with your new password.");
+    showFeedback(t("js.auth.ready"));
     window.location.hash = "login";
     document.querySelector("#login-password").focus();
   } catch (error) {
@@ -166,7 +171,7 @@ applicationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = applicationForm.querySelector("button[type=submit]");
   const data = new FormData(applicationForm);
-  setBusy(button, true, "Submitting…");
+  setBusy(button, true, t("js.auth.submitting"));
   showFeedback("");
   try {
     await request("/api/admin-applications", {
@@ -178,7 +183,7 @@ applicationForm.addEventListener("submit", async (event) => {
       },
     });
     applicationForm.reset();
-    showFeedback("Your administrator application has been submitted.");
+    showFeedback(t("js.auth.app_submitted"));
     await loadApplications();
   } catch (error) {
     showFeedback(error.message, "error");

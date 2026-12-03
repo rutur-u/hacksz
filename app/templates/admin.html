@@ -1,37 +1,37 @@
 {% extends "base.html" %}
 
-{% block title %}Class administration &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('admin.title') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <div data-admin-page>
   <section class="page-hero">
-    <p class="eyebrow">Staff workspace</p>
-    <h1>Class administration</h1>
-    <p class="lead">Manage classes, weekly meetings, memberships, campus news and staff access.</p>
+    <p class="eyebrow">{{ t('admin.eyebrow') }}</p>
+    <h1>{{ t('admin.heading') }}</h1>
+    <p class="lead">{{ t('admin.lead') }}</p>
   </section>
 
   <div id="admin-access" aria-live="polite">
-    <div class="state" role="status">Checking staff access…</div>
+    <div class="state" role="status">{{ t('admin.checking_access') }}</div>
   </div>
 
   <div id="admin-workspace" hidden>
     <div class="admin-toolbar">
       <p id="admin-identity" class="muted"></p>
       <label class="selected-class-control" for="admin-class-select">
-        Working with
+        {{ t('admin.working_with') }}
         <select id="admin-class-select" aria-label="Selected class"></select>
       </label>
     </div>
 
     <div class="tabs" role="tablist" aria-label="Administration sections">
-      <button id="tab-classes" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-classes" data-tab="classes">Classes</button>
-      <button id="tab-meetings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-meetings" data-tab="meetings">Meetings</button>
-      <button id="tab-members" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-members" data-tab="members">Members</button>
-      <button id="tab-news" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-news" data-tab="news">News</button>
-      <button id="tab-analytics" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-analytics" data-tab="analytics">Analytics</button>
-      <button id="tab-students" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-students" data-tab="students">Students</button>
-      <button id="tab-applications" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-applications" data-tab="applications" data-superadmin hidden>Applications</button>
-      <button id="tab-admins" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-admins" data-tab="admins" data-superadmin hidden>Administrators</button>
+      <button id="tab-classes" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-classes" data-tab="classes">{{ t('admin.tab.classes') }}</button>
+      <button id="tab-meetings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-meetings" data-tab="meetings">{{ t('admin.tab.meetings') }}</button>
+      <button id="tab-members" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-members" data-tab="members">{{ t('admin.tab.members') }}</button>
+      <button id="tab-news" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-news" data-tab="news">{{ t('admin.tab.news') }}</button>
+      <button id="tab-analytics" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-analytics" data-tab="analytics">{{ t('admin.tab.analytics') }}</button>
+      <button id="tab-students" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-students" data-tab="students">{{ t('admin.tab.students') }}</button>
+      <button id="tab-applications" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-applications" data-tab="applications" data-superadmin hidden>{{ t('admin.tab.applications') }}</button>
+      <button id="tab-admins" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-admins" data-tab="admins" data-superadmin hidden>{{ t('admin.tab.admins') }}</button>
     </div>
 
     <div id="admin-feedback" class="feedback" aria-live="polite"></div>
@@ -39,57 +39,56 @@
     <section id="panel-classes" class="admin-panel" role="tabpanel" aria-labelledby="tab-classes" data-panel="classes">
       <div class="panel-heading">
         <div>
-          <h2>Class catalogue</h2>
-          <p class="muted">Staff can see drafts, published and archived classes.</p>
+          <h2>{{ t('admin.classes.heading') }}</h2>
+          <p class="muted">{{ t('admin.classes.lead') }}</p>
         </div>
-        <button class="btn btn-primary btn-sm" id="new-class" type="button" data-superadmin hidden>New class</button>
+        <button class="btn btn-primary btn-sm" id="new-class" type="button" data-superadmin hidden>{{ t('admin.classes.new') }}</button>
       </div>
       <p class="muted" id="class-create-note" hidden>
-        Only the main admin can create or edit classes. Ask a superadmin to publish the
-        club, then add its weekly meetings in the Meetings tab.
+        {{ t('admin.classes.create_note') }}
       </p>
       <form id="class-form" class="panel stack-form inset-panel" data-superadmin hidden>
-        <h3 id="class-form-title">Create a class</h3>
+        <h3 id="class-form-title">{{ t('admin.classes.create') }}</h3>
         <input type="hidden" name="id">
         <div class="form-grid">
           <div class="field" id="class-code-field">
-            <label for="admin-class-code">Class code</label>
+            <label for="admin-class-code">{{ t('admin.classes.code') }}</label>
             <input id="admin-class-code" name="code" minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" required>
           </div>
           <div class="field">
-            <label for="admin-class-title">Title</label>
+            <label for="admin-class-title">{{ t('admin.field.title') }}</label>
             <input id="admin-class-title" name="title" minlength="2" maxlength="160" required>
           </div>
         </div>
         <div class="form-grid form-grid-three">
           <div class="field">
-            <label for="admin-class-teacher">Teacher</label>
+            <label for="admin-class-teacher">{{ t('admin.classes.teacher') }}</label>
             <input id="admin-class-teacher" name="teacher_name" minlength="2" maxlength="120" required>
           </div>
           <div class="field">
-            <label for="admin-class-category">Category <span class="optional">Optional</span></label>
+            <label for="admin-class-category">{{ t('admin.classes.category') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <input id="admin-class-category" name="category" maxlength="80">
           </div>
           <div class="field">
-            <label for="admin-class-capacity">Capacity <span class="optional">Optional</span></label>
+            <label for="admin-class-capacity">{{ t('admin.classes.capacity') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <input id="admin-class-capacity" name="capacity" type="number" min="1" max="1000">
           </div>
         </div>
         <div class="field">
-          <label for="admin-class-description">Description <span class="optional">Optional</span></label>
+          <label for="admin-class-description">{{ t('admin.classes.description') }} <span class="optional">{{ t('admin.optional') }}</span></label>
           <textarea id="admin-class-description" name="description" rows="4" maxlength="4000"></textarea>
         </div>
         <div class="field field-short">
-          <label for="admin-class-status">Status</label>
+          <label for="admin-class-status">{{ t('admin.field.status') }}</label>
           <select id="admin-class-status" name="status">
-            <option value="published" selected>Published — visible to students</option>
-            <option value="draft">Draft — staff only</option>
-            <option value="archived">Archived</option>
+            <option value="published" selected>{{ t('admin.status_option.published') }}</option>
+            <option value="draft">{{ t('admin.status_option.draft') }}</option>
+            <option value="archived">{{ t('admin.status_option.archived') }}</option>
           </select>
         </div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Save class</button>
-          <button class="btn btn-ghost" id="cancel-class-edit" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">{{ t('admin.classes.save') }}</button>
+          <button class="btn btn-ghost" id="cancel-class-edit" type="button">{{ t('admin.cancel') }}</button>
         </div>
       </form>
       <div id="admin-class-list" class="admin-list" aria-live="polite"></div>
@@ -98,55 +97,55 @@
     <section id="panel-meetings" class="admin-panel" role="tabpanel" aria-labelledby="tab-meetings" data-panel="meetings" hidden>
       <div class="panel-heading">
         <div>
-          <h2>Weekly meetings</h2>
-          <p class="muted">Add, move or remove meeting slots for the selected class.</p>
+          <h2>{{ t('admin.meetings.heading') }}</h2>
+          <p class="muted">{{ t('admin.meetings.lead') }}</p>
         </div>
       </div>
       <form id="meeting-form" class="panel stack-form inset-panel">
-        <h3 id="meeting-form-title">Add a meeting</h3>
+        <h3 id="meeting-form-title">{{ t('admin.meetings.title') }}</h3>
         <input type="hidden" name="id">
         <div class="form-grid form-grid-three">
           <div class="field">
-            <label for="meeting-weekday">Day</label>
+            <label for="meeting-weekday">{{ t('admin.meetings.day') }}</label>
             <select id="meeting-weekday" name="weekday" required>
-              <option value="0">Monday</option>
-              <option value="1">Tuesday</option>
-              <option value="2">Wednesday</option>
-              <option value="3">Thursday</option>
-              <option value="4">Friday</option>
-              <option value="5">Saturday</option>
-              <option value="6">Sunday</option>
+              <option value="0">{{ t('admin.weekday.0') }}</option>
+              <option value="1">{{ t('admin.weekday.1') }}</option>
+              <option value="2">{{ t('admin.weekday.2') }}</option>
+              <option value="3">{{ t('admin.weekday.3') }}</option>
+              <option value="4">{{ t('admin.weekday.4') }}</option>
+              <option value="5">{{ t('admin.weekday.5') }}</option>
+              <option value="6">{{ t('admin.weekday.6') }}</option>
             </select>
           </div>
           <div class="field">
-            <label for="meeting-start">Starts</label>
+            <label for="meeting-start">{{ t('admin.meetings.starts') }}</label>
             <input id="meeting-start" name="start_time" type="time" required>
           </div>
           <div class="field">
-            <label for="meeting-end">Ends</label>
+            <label for="meeting-end">{{ t('admin.meetings.ends') }}</label>
             <input id="meeting-end" name="end_time" type="time" required>
           </div>
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="meeting-room">Room <span class="optional">Optional</span></label>
+            <label for="meeting-room">{{ t('admin.meetings.room') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <input id="meeting-room" name="room" maxlength="80">
           </div>
           <div class="field">
-            <label for="meeting-audience">Visible to</label>
+            <label for="meeting-audience">{{ t('admin.meetings.visible_to') }}</label>
             <select id="meeting-audience" name="audience">
-              <option value="everyone">Everyone</option>
-              <option value="members">Members only</option>
+              <option value="everyone">{{ t('admin.meetings.everyone') }}</option>
+              <option value="members">{{ t('common.members_only') }}</option>
             </select>
           </div>
         </div>
         <div class="field">
-          <label for="meeting-note">Note <span class="optional">Optional</span></label>
+          <label for="meeting-note">{{ t('admin.meetings.note') }} <span class="optional">{{ t('admin.optional') }}</span></label>
           <input id="meeting-note" name="note" maxlength="500">
         </div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Save meeting</button>
-          <button class="btn btn-ghost" id="cancel-meeting-edit" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">{{ t('admin.meetings.save') }}</button>
+          <button class="btn btn-ghost" id="cancel-meeting-edit" type="button">{{ t('admin.cancel') }}</button>
         </div>
       </form>
       <div id="meeting-list" class="admin-list"></div>
@@ -155,8 +154,8 @@
     <section id="panel-members" class="admin-panel" role="tabpanel" aria-labelledby="tab-members" data-panel="members" hidden>
       <div class="panel-heading">
         <div>
-          <h2>Class members</h2>
-          <p class="muted">Promote visitors to members, change roles or remove a membership.</p>
+          <h2>{{ t('admin.members.heading') }}</h2>
+          <p class="muted">{{ t('admin.members.lead') }}</p>
         </div>
       </div>
       <div id="membership-list" class="admin-list" aria-live="polite"></div>
@@ -165,32 +164,32 @@
     <section id="panel-news" class="admin-panel" role="tabpanel" aria-labelledby="tab-news" data-panel="news" hidden>
       <div class="panel-heading">
         <div>
-          <h2>News posts</h2>
-          <p class="muted">Publish campus updates or members-only club news.</p>
+          <h2>{{ t('admin.news.heading') }}</h2>
+          <p class="muted">{{ t('admin.news.lead') }}</p>
         </div>
-        <button class="btn btn-ghost btn-sm" id="new-news" type="button">New post</button>
+        <button class="btn btn-ghost btn-sm" id="new-news" type="button">{{ t('admin.news.new') }}</button>
       </div>
       <form id="news-form" class="panel stack-form inset-panel">
-        <h3 id="news-form-title">Create a news post</h3>
+        <h3 id="news-form-title">{{ t('admin.news.title') }}</h3>
         <input type="hidden" name="id">
         <div class="field">
-          <label for="news-title-input">Title</label>
+          <label for="news-title-input">{{ t('admin.field.title') }}</label>
           <input id="news-title-input" name="title" minlength="3" maxlength="160" required>
         </div>
         <div class="field">
-          <label for="news-body-input">Body</label>
+          <label for="news-body-input">{{ t('admin.news.body') }}</label>
           <textarea id="news-body-input" name="body" rows="5" minlength="10" maxlength="20000" required></textarea>
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="news-excerpt">Excerpt <span class="optional">Optional</span></label>
-            <input id="news-excerpt" name="excerpt" maxlength="320" placeholder="Short summary shown on the home page">
+            <label for="news-excerpt">{{ t('admin.news.excerpt') }} <span class="optional">{{ t('admin.optional') }}</span></label>
+            <input id="news-excerpt" name="excerpt" maxlength="320" placeholder="{{ t('admin.news.excerpt_placeholder') }}">
           </div>
           <div class="field">
-            <label for="news-image-url">Image URL <span class="optional">Optional</span></label>
+            <label for="news-image-url">{{ t('admin.news.image_url') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <div class="image-url-row">
-              <input id="news-image-url" name="image_url" maxlength="500" placeholder="https://example.com/photo.jpg or /static/uploads/...">
-              <button class="btn btn-ghost btn-sm" type="button" id="news-image-upload">Upload…</button>
+              <input id="news-image-url" name="image_url" maxlength="500" placeholder="{{ t('admin.news.image_placeholder') }}">
+              <button class="btn btn-ghost btn-sm" type="button" id="news-image-upload">{{ t('admin.news.upload') }}</button>
             </div>
             <input id="news-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
             <p id="news-image-status" class="muted" role="status"></p>
@@ -199,20 +198,20 @@
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="news-class">Related class <span class="optional">Optional for public news</span></label>
+            <label for="news-class">{{ t('admin.news.related_class') }} <span class="optional">{{ t('admin.news.related_class_optional') }}</span></label>
             <select id="news-class" name="class_id"></select>
           </div>
           <div class="field">
-            <label for="news-audience">Audience</label>
+            <label for="news-audience">{{ t('admin.news.audience') }}</label>
             <select id="news-audience" name="audience">
-              <option value="public">Public</option>
-              <option value="members">Members only</option>
+              <option value="public">{{ t('admin.news.public') }}</option>
+              <option value="members">{{ t('common.members_only') }}</option>
             </select>
           </div>
         </div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Save post</button>
-          <button class="btn btn-ghost" id="cancel-news-edit" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">{{ t('admin.news.save') }}</button>
+          <button class="btn btn-ghost" id="cancel-news-edit" type="button">{{ t('admin.cancel') }}</button>
         </div>
       </form>
       <div id="news-list" class="admin-list" aria-live="polite"></div>
@@ -221,14 +220,14 @@
     <section id="panel-students" class="admin-panel" role="tabpanel" aria-labelledby="tab-students" data-panel="students" hidden>
       <div class="panel-heading">
         <div>
-          <h2>Student directory</h2>
-          <p class="muted">Find students by name, email or student number.</p>
+          <h2>{{ t('admin.students.heading') }}</h2>
+          <p class="muted">{{ t('admin.students.lead') }}</p>
         </div>
       </div>
       <form id="student-search" class="inline-search" role="search">
-        <label class="sr-only" for="student-query">Search students</label>
-        <input id="student-query" name="q" type="search" placeholder="Name, email or student number">
-        <button class="btn btn-primary" type="submit">Search</button>
+        <label class="sr-only" for="student-query">{{ t('admin.students.search_label') }}</label>
+        <input id="student-query" name="q" type="search" placeholder="{{ t('admin.students.search_placeholder') }}">
+        <button class="btn btn-primary" type="submit">{{ t('admin.students.search') }}</button>
       </form>
       <div id="student-list" class="admin-list" aria-live="polite"></div>
     </section>
@@ -236,16 +235,16 @@
     <section id="panel-applications" class="admin-panel" role="tabpanel" aria-labelledby="tab-applications" data-panel="applications" data-superadmin hidden>
       <div class="panel-heading">
         <div>
-          <h2>Administrator applications</h2>
-          <p class="muted">Review requests and record an optional decision note.</p>
+          <h2>{{ t('admin.applications.heading') }}</h2>
+          <p class="muted">{{ t('admin.applications.lead') }}</p>
         </div>
         <div class="field compact-field">
-          <label for="application-status-filter">Status</label>
+          <label for="application-status-filter">{{ t('admin.field.status') }}</label>
           <select id="application-status-filter">
-            <option value="pending">Pending</option>
-            <option value="">All</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
+            <option value="pending">{{ t('admin.applications.pending') }}</option>
+            <option value="">{{ t('admin.applications.all') }}</option>
+            <option value="approved">{{ t('admin.applications.approved') }}</option>
+            <option value="rejected">{{ t('admin.applications.rejected') }}</option>
           </select>
         </div>
       </div>
@@ -255,53 +254,50 @@
     <section id="panel-admins" class="admin-panel" role="tabpanel" aria-labelledby="tab-admins" data-panel="admins" data-superadmin hidden>
       <div class="panel-heading">
         <div>
-          <h2>Administrators</h2>
-          <p class="muted">View current staff or grant administrator access directly.</p>
+          <h2>{{ t('admin.admins.heading') }}</h2>
+          <p class="muted">{{ t('admin.admins.lead') }}</p>
         </div>
       </div>
       <form id="grant-admin-form" class="panel stack-form inset-panel">
-        <h3>Grant administrator access</h3>
+        <h3>{{ t('admin.admins.grant_title') }}</h3>
         <div class="form-grid form-grid-three">
           <div class="field">
-            <label for="grant-user-id">User ID</label>
+            <label for="grant-user-id">{{ t('admin.field.user_id') }}</label>
             <input id="grant-user-id" name="user_id" type="number" min="1" required>
           </div>
           <div class="field">
-            <label for="grant-position">Position</label>
-            <input id="grant-position" name="position" value="Administrator" minlength="2" maxlength="120" required>
+            <label for="grant-position">{{ t('admin.field.position') }}</label>
+            <input id="grant-position" name="position" value="{{ t('admin.administrator') }}" minlength="2" maxlength="120" required>
           </div>
           <div class="field">
-            <label for="grant-department">Department <span class="optional">Optional</span></label>
+            <label for="grant-department">{{ t('admin.field.department') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <input id="grant-department" name="department" maxlength="120">
           </div>
         </div>
-        <button class="btn btn-primary" type="submit">Grant access</button>
+        <button class="btn btn-primary" type="submit">{{ t('admin.admins.grant') }}</button>
       </form>
       <div id="admin-directory" class="admin-list" aria-live="polite"></div>
     </section>
     <section id="panel-analytics" class="admin-panel" role="tabpanel" aria-labelledby="tab-analytics" data-panel="analytics" hidden>
       <div class="panel-heading">
         <div>
-          <h2>Traffic analytics</h2>
-          <p class="muted">Real visitor numbers from GoatCounter — no cookies, privacy-friendly.</p>
+          <h2>{{ t('admin.analytics.heading') }}</h2>
+          <p class="muted">{{ t('admin.analytics.lead') }}</p>
         </div>
       </div>
       <form id="analytics-form" class="panel stack-form inset-panel">
         <div class="field">
-          <label for="goatcounter-code">GoatCounter site code</label>
+          <label for="goatcounter-code">{{ t('admin.analytics.code_label') }}</label>
           <input id="goatcounter-code" name="goatcounter_code" maxlength="60"
-                 placeholder="e.g. smbuclubs" value="{{ goatcounter_code }}">
+                 placeholder="{{ t('admin.analytics.placeholder') }}" value="{{ goatcounter_code }}">
           <p class="muted">
-            Just the subdomain: <code>smbuclubs</code> for
-            <code>smbuclubs.goatcounter.com</code>. Save here and the counter starts
-            on the next page load — no redeploy. Leave empty to fall back to the
-            <code>GOATCOUNTER_CODE</code> environment variable.
+            {{ t('admin.analytics.help') | safe }}
           </p>
         </div>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Save analytics</button>
+          <button class="btn btn-primary" type="submit">{{ t('admin.analytics.save') }}</button>
           <a class="btn btn-ghost btn-sm" href="https://www.goatcounter.com/signup"
-             target="_blank" rel="noopener">Create a free site ↗</a>
+             target="_blank" rel="noopener">{{ t('admin.analytics.signup') }}</a>
         </div>
       </form>
       {% if goatcounter_code %}
@@ -316,16 +312,15 @@
           height="720"
           style="border:1px solid var(--border); border-radius: var(--radius);"></iframe>
         <p class="muted">
-          Open the
-          <a href="https://{{ goatcounter_code }}.goatcounter.com" target="_blank" rel="noopener">full dashboard ↗</a>
-          for exports and historical trends.
+          {{ t('admin.analytics.open_dashboard') }}
+          <a href="https://{{ goatcounter_code }}.goatcounter.com" target="_blank" rel="noopener">{{ t('admin.analytics.full_dashboard') }}</a>
+          {{ t('admin.analytics.dashboard_note') }}
         </p>
       </div>
       {% else %}
       <div class="state">
-        Analytics are off. Create a free site at
-        <a href="https://www.goatcounter.com" target="_blank" rel="noopener">goatcounter.com</a>,
-        paste its code above and save — live visitor traffic appears here right after.
+        {{ t('admin.analytics.off_1') }}
+        <a href="https://www.goatcounter.com" target="_blank" rel="noopener">goatcounter.com</a>{{ t('admin.analytics.off_2') }}
       </div>
       {% endif %}
     </section>

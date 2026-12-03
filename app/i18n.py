@@ -35,6 +35,35 @@ def translate(locale: str, key: str, **values: object) -> str:
     return text.format(**values) if values else text
 
 
+def dictionary(locale: str) -> dict[str, str]:
+    """Whole translation map for a locale, English filling any missing key.
+
+    The frontend receives it as JSON so JavaScript-rendered text can be
+    translated with the same keys the templates use.
+    """
+    merged = dict(_load_locale(DEFAULT_LOCALE))
+    if locale != DEFAULT_LOCALE and locale in SUPPORTED_LOCALES:
+        merged.update(_load_locale(locale))
+    return merged
+
+
+FRONTEND_PREFIXES = ("js.", "common.", "status.", "weekday.", "month.")
+FRONTEND_EXCLUDED = (
+    "common.planned",
+    "common.planned_features",
+    "common.placeholder_note",
+)
+
+
+def frontend_dictionary(locale: str) -> dict[str, str]:
+    """Subset of keys the JavaScript modules use, embedded in every page."""
+    return {
+        key: value
+        for key, value in dictionary(locale).items()
+        if key.startswith(FRONTEND_PREFIXES) and key not in FRONTEND_EXCLUDED
+    }
+
+
 def _from_accept_language(header: str | None) -> str | None:
     if not header:
         return None
