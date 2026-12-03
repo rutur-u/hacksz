@@ -1,4 +1,4 @@
-import { WEEKDAYS, escapeHtml, formatTime, getMe, request, state } from "./api.js";
+import { WEEKDAYS, escapeHtml, formatTime, getMe, request, state, t } from "./api.js";
 
 const mount = document.querySelector("#my-classes");
 const toggle = document.querySelector("#view-toggle");
@@ -18,18 +18,18 @@ function weekdayLong(weekday) {
 function emptyState() {
   return `
     <section class="empty-panel">
-      <h2>You haven't joined any classes yet</h2>
-      <p>Browse the catalogue and join the clubs you want to attend.</p>
-      <a class="btn btn-primary" href="/classes">Browse classes</a>
+      <h2>${escapeHtml(t("js.my.empty_title"))}</h2>
+      <p>${escapeHtml(t("js.my.empty_body"))}</p>
+      <a class="btn btn-primary" href="/classes">${escapeHtml(t("js.my.browse"))}</a>
     </section>`;
 }
 
 function signInState() {
   return `
     <section class="empty-panel">
-      <h2>Sign in to see your schedule</h2>
-      <p>Your personal weekly schedule is connected to your student account.</p>
-      <a class="btn btn-primary" href="/register?next=%2Fmy-classes#login">Sign in</a>
+      <h2>${escapeHtml(t("js.my.signin_title"))}</h2>
+      <p>${escapeHtml(t("js.my.signin_body"))}</p>
+      <a class="btn btn-primary" href="/register?next=%2Fmy-classes#login">${escapeHtml(t("js.my.signin_cta"))}</a>
     </section>`;
 }
 
@@ -50,10 +50,10 @@ function calendarView(classList) {
   const byDay = groupMeetingsByWeekday(classList);
   const hasAny = classList.items.some((c) => c.meetings.length);
   if (!hasAny) {
-    return `<section class="empty-panel"><h2>No meetings scheduled yet</h2><p>Joined classes will appear here once staff set weekly meeting times.</p></section>`;
+    return `<section class="empty-panel"><h2>${escapeHtml(t("js.my.no_meetings"))}</h2><p>${escapeHtml(t("js.my.no_meetings_body"))}</p></section>`;
   }
   return `
-    <div class="calendar-grid" role="grid" aria-label="Your weekly schedule">
+    <div class="calendar-grid" role="grid" aria-label="${escapeHtml(t("js.my.calendar_view"))}">
       ${ORDER.map((day) => `
         <div class="calendar-col" role="column">
           <div class="calendar-col-head">${escapeHtml(weekdayShort(day))}</div>
@@ -62,8 +62,8 @@ function calendarView(classList) {
               <article class="calendar-event" style="--class-tint: ${tintFor(course)}">
                 <span class="calendar-time">${escapeHtml(formatTime(meeting.start_time))}</span>
                 <strong class="calendar-title">${escapeHtml(course.title)}</strong>
-                <span class="calendar-room">${escapeHtml(meeting.room || "Room TBD")}</span>
-                ${meeting.audience === "members" ? '<span class="pill">Members</span>' : ""}
+                <span class="calendar-room">${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
+                ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
               </article>`).join("")}
           </div>
         </div>`).join("")}
@@ -80,16 +80,16 @@ function listView(classList) {
         <li>
           <strong>${escapeHtml(weekdayLong(m.weekday))}</strong>
           <span>${escapeHtml(formatTime(m.start_time))}–${escapeHtml(formatTime(m.end_time))}</span>
-          ${m.room ? `<span>${escapeHtml(m.room)}</span>` : '<span class="muted">Room TBD</span>'}
-          ${m.audience === "members" ? '<span class="pill">Members only</span>' : ""}
+          ${m.room ? `<span>${escapeHtml(m.room)}</span>` : `<span class="muted">${escapeHtml(t("common.room_tbd"))}</span>`}
+          ${m.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
         </li>`).join("")
-      : `<li class="muted">No weekly meeting slots yet.</li>`;
+      : `<li class="muted">${escapeHtml(t("js.my.no_slots"))}</li>`;
     return `
       <article class="list-row">
         <div class="list-row-main">
           <div class="list-row-title">
             <h3><a href="/classes/${course.id}">${escapeHtml(course.title)}</a></h3>
-            ${course.viewer_role ? `<span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(course.viewer_role === "member" ? "Member" : "Visitor")}</span>` : ""}
+            ${course.viewer_role ? `<span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(course.viewer_role === "member" ? t("js.my.member") : t("js.my.visitor"))}</span>` : ""}
             <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
           </div>
           <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}</p>
@@ -116,14 +116,14 @@ function render(classList) {
 
 toggle?.addEventListener("click", () => {
   view = view === "calendar" ? "list" : "calendar";
-  toggle.textContent = view === "calendar" ? "List view" : "Calendar view";
+  toggle.textContent = view === "calendar" ? t("js.my.list_view") : t("js.my.calendar_view");
   if (cached) render(cached);
 });
 
 window.addEventListener("auth:changed", () => load());
 
 async function load() {
-  mount.innerHTML = state("Checking your schedule…");
+  mount.innerHTML = state(t("js.my.checking"));
   let session;
   try {
     session = await getMe();

@@ -8,6 +8,8 @@ import {
   request,
   setBusy,
   state,
+  t,
+  tf,
   upload,
 } from "./api.js";
 
@@ -37,6 +39,10 @@ function optional(value) {
   return value.trim() || null;
 }
 
+function roleLabel(role) {
+  return role === "member" ? t("js.my.member") : t("js.my.visitor");
+}
+
 function showFeedback(message, kind = "success") {
   feedback.innerHTML = message ? state(message, kind) : "";
 }
@@ -60,13 +66,13 @@ function showTab(name) {
 function renderClassOptions() {
   const options = classes.map((course) =>
     `<option value="${course.id}">${escapeHtml(course.title)} (${escapeHtml(course.code)})</option>`).join("");
-  classSelect.innerHTML = options || '<option value="">No classes available</option>';
+  classSelect.innerHTML = options || `<option value="">${escapeHtml(t("js.admin.no_classes"))}</option>`;
   classSelect.disabled = !classes.length;
   classSelect.value = selectedClassId ? String(selectedClassId) : "";
 
   const newsClass = newsForm.elements.class_id;
   const selected = newsClass.value;
-  newsClass.innerHTML = `<option value="">No related class</option>${options}`;
+  newsClass.innerHTML = `<option value="">${escapeHtml(t("js.admin.no_related_class"))}</option>${options}`;
   newsClass.value = selected;
 }
 
@@ -79,25 +85,25 @@ function renderClasses() {
           <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
         </div>
         <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}</p>
-        <p>${escapeHtml(course.description || "No description")}</p>
-        <p class="muted">${course.meetings.length} weekly ${course.meetings.length === 1 ? "slot" : "slots"}${course.capacity ? ` · Capacity ${course.capacity}` : ""}</p>
+        <p>${escapeHtml(course.description || t("js.admin.no_description"))}</p>
+        <p class="muted">${tf(course.meetings.length === 1 ? "js.admin.weekly_slots_one" : "js.admin.weekly_slots_many", { count: course.meetings.length })}${course.capacity ? ` · ${tf("js.admin.capacity", { capacity: course.capacity })}` : ""}</p>
       </div>
       <div class="row-actions">
-        <button class="btn btn-ghost btn-sm" type="button" data-action="select" data-id="${course.id}">Select</button>
-        <a class="btn btn-ghost btn-sm" href="/classes/${course.id}">View</a>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="select" data-id="${course.id}">${escapeHtml(t("js.admin.select"))}</button>
+        <a class="btn btn-ghost btn-sm" href="/classes/${course.id}">${escapeHtml(t("js.admin.view"))}</a>
         ${isSuperadmin ? `
-          <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${course.id}">Edit</button>
-          ${course.status !== "archived" ? `<button class="btn btn-danger btn-sm" type="button" data-action="archive" data-id="${course.id}">Archive</button>` : ""}
+          <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${course.id}">${escapeHtml(t("js.admin.edit"))}</button>
+          ${course.status !== "archived" ? `<button class="btn btn-danger btn-sm" type="button" data-action="archive" data-id="${course.id}">${escapeHtml(t("js.admin.archive"))}</button>` : ""}
         ` : ""}
       </div>
-    </article>`).join("") : state("No classes exist yet.", "empty");
+    </article>`).join("") : state(t("js.admin.no_classes_yet"), "empty");
 }
 
 function renderMeetings() {
   const course = selectedClass();
   meetingForm.hidden = !course;
   if (!course) {
-    meetingList.innerHTML = state("Create or select a class before managing meetings.", "empty");
+    meetingList.innerHTML = state(t("js.admin.select_class_for_meetings"), "empty");
     return;
   }
   const meetings = [...course.meetings].sort((a, b) =>
@@ -107,16 +113,16 @@ function renderMeetings() {
       <div class="list-row-main">
         <div class="list-row-title">
           <h3>${escapeHtml(WEEKDAYS[meeting.weekday])}, ${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</h3>
-          ${meeting.audience === "members" ? '<span class="pill">Members only</span>' : ""}
+          ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
         </div>
-        <p>${escapeHtml(meeting.room || "Room to be announced")}</p>
+        <p>${escapeHtml(meeting.room || t("common.room_tbd"))}</p>
         ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
       </div>
       <div class="row-actions">
-        <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="edit" data-id="${meeting.id}">Edit</button>
-        <button class="btn btn-danger btn-sm" type="button" data-meeting-action="delete" data-id="${meeting.id}">Delete</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="edit" data-id="${meeting.id}">${escapeHtml(t("js.admin.edit"))}</button>
+        <button class="btn btn-danger btn-sm" type="button" data-meeting-action="delete" data-id="${meeting.id}">${escapeHtml(t("js.admin.delete"))}</button>
       </div>
-    </article>`).join("") : state("This class has no weekly meetings yet.", "empty");
+    </article>`).join("") : state(t("js.admin.no_meetings_yet"), "empty");
 }
 
 function renderNews() {
@@ -131,18 +137,18 @@ function renderNews() {
           ${imageThumb}
           <div class="list-row-title">
             <h3>${escapeHtml(post.title)}</h3>
-            <span class="pill">${post.audience === "members" ? "Members only" : "Public"}</span>
+            <span class="pill">${escapeHtml(post.audience === "members" ? t("common.members_only") : t("js.admin.public"))}</span>
           </div>
           ${post.excerpt ? `<p class="muted">${escapeHtml(post.excerpt)}</p>` : ""}
           <p class="pre-line">${escapeHtml(post.body)}</p>
-          <p class="muted">${escapeHtml(formatDate(post.published_at))}${course ? ` · ${escapeHtml(course.title)}` : ""}${post.image_url ? ` · 🖼 image attached` : ""}</p>
+          <p class="muted">${escapeHtml(formatDate(post.published_at))}${course ? ` · ${escapeHtml(course.title)}` : ""}${post.image_url ? ` · ${escapeHtml(t("js.admin.image_attached"))}` : ""}</p>
         </div>
         <div class="row-actions">
-          <button class="btn btn-ghost btn-sm" type="button" data-news-action="edit" data-id="${post.id}">Edit</button>
-          <button class="btn btn-danger btn-sm" type="button" data-news-action="delete" data-id="${post.id}">Delete</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-news-action="edit" data-id="${post.id}">${escapeHtml(t("js.admin.edit"))}</button>
+          <button class="btn btn-danger btn-sm" type="button" data-news-action="delete" data-id="${post.id}">${escapeHtml(t("js.admin.delete"))}</button>
         </div>
       </article>`;
-  }).join("") : state("No news posts have been created yet.", "empty");
+  }).join("") : state(t("js.admin.no_news_yet"), "empty");
 }
 
 async function reloadClass(classId) {
@@ -154,7 +160,7 @@ async function reloadClass(classId) {
 }
 
 async function loadClasses() {
-  classList.innerHTML = state("Loading classes…");
+  classList.innerHTML = state(t("js.admin.loading_classes"));
   try {
     const data = await request("/api/classes?limit=100");
     classes = data.items;
@@ -167,7 +173,7 @@ async function loadClasses() {
     renderNews();
   } catch (error) {
     classList.innerHTML = state(error.message, "error");
-    meetingList.innerHTML = state("Meetings cannot load without the class catalogue.", "error");
+    meetingList.innerHTML = state(t("js.admin.meetings_need_catalogue"), "error");
   }
 }
 
@@ -177,7 +183,7 @@ function openClassForm(course = null) {
   classForm.elements.id.value = course?.id ?? "";
   classForm.elements.code.required = !course;
   document.querySelector("#class-code-field").hidden = Boolean(course);
-  document.querySelector("#class-form-title").textContent = course ? "Edit class" : "Create a class";
+  document.querySelector("#class-form-title").textContent = course ? t("js.admin.edit_class") : t("js.admin.create_class");
   if (course) {
     ["title", "teacher_name", "category", "capacity", "description", "status"].forEach((name) => {
       classForm.elements[name].value = course[name] ?? "";
@@ -200,7 +206,7 @@ classForm.addEventListener("submit", async (event) => {
     capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
     status: data.get("status"),
   };
-  setBusy(button, true, "Saving…");
+  setBusy(button, true, t("js.admin.saving"));
   showFeedback("");
   try {
     const saved = await request(id ? `/api/classes/${id}` : "/api/classes", {
@@ -210,7 +216,7 @@ classForm.addEventListener("submit", async (event) => {
     selectedClassId = saved.id;
     classForm.hidden = true;
     await loadClasses();
-    showFeedback(id ? "Class updated." : "Class created.");
+    showFeedback(id ? t("js.admin.class_updated") : t("js.admin.class_created"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -233,16 +239,16 @@ classList.addEventListener("click", async (event) => {
     renderClasses();
     renderClassOptions();
     renderMeetings();
-    showFeedback(`${course.title} selected.`);
+    showFeedback(tf("js.admin.class_selected", { title: course.title }));
   } else if (button.dataset.action === "edit" && isSuperadmin) {
     openClassForm(course);
   } else if (button.dataset.action === "archive" && isSuperadmin) {
-    if (!window.confirm(`Archive ${course.title}? Students will no longer see it.`)) return;
-    setBusy(button, true, "Archiving…");
+    if (!window.confirm(tf("js.admin.confirm_archive", { title: course.title }))) return;
+    setBusy(button, true, t("js.admin.archiving"));
     try {
       await request(`/api/classes/${id}/archive`, { method: "POST" });
       await loadClasses();
-      showFeedback("Class archived.");
+      showFeedback(t("js.admin.class_archived"));
     } catch (error) {
       showFeedback(error.message, "error");
     }
@@ -263,7 +269,7 @@ meetingForm.addEventListener("submit", async (event) => {
   const button = meetingForm.querySelector("button[type=submit]");
   const data = new FormData(meetingForm);
   const id = data.get("id");
-  setBusy(button, true, "Saving…");
+  setBusy(button, true, t("js.admin.saving"));
   showFeedback("");
   try {
     await request(id ? `/api/classes/${course.id}/meetings/${id}` : `/api/classes/${course.id}/meetings`, {
@@ -279,9 +285,9 @@ meetingForm.addEventListener("submit", async (event) => {
     });
     meetingForm.reset();
     meetingForm.elements.id.value = "";
-    document.querySelector("#meeting-form-title").textContent = "Add a meeting";
+    document.querySelector("#meeting-form-title").textContent = t("js.admin.add_meeting");
     await reloadClass(course.id);
-    showFeedback(id ? "Meeting updated." : "Meeting added.");
+    showFeedback(id ? t("js.admin.meeting_updated") : t("js.admin.meeting_added"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -303,14 +309,14 @@ meetingList.addEventListener("click", async (event) => {
     meetingForm.elements.room.value = meeting.room ?? "";
     meetingForm.elements.note.value = meeting.note ?? "";
     meetingForm.elements.audience.value = meeting.audience;
-    document.querySelector("#meeting-form-title").textContent = "Edit meeting";
+    document.querySelector("#meeting-form-title").textContent = t("js.admin.edit_meeting");
     meetingForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (window.confirm("Delete this weekly meeting?")) {
-    setBusy(button, true, "Deleting…");
+  } else if (window.confirm(t("js.admin.confirm_delete_meeting"))) {
+    setBusy(button, true, t("js.admin.deleting"));
     try {
       await request(`/api/classes/${course.id}/meetings/${meeting.id}`, { method: "DELETE" });
       await reloadClass(course.id);
-      showFeedback("Meeting deleted.");
+      showFeedback(t("js.admin.meeting_deleted"));
     } catch (error) {
       showFeedback(error.message, "error");
     }
@@ -320,17 +326,17 @@ meetingList.addEventListener("click", async (event) => {
 document.querySelector("#cancel-meeting-edit").addEventListener("click", () => {
   meetingForm.reset();
   meetingForm.elements.id.value = "";
-  document.querySelector("#meeting-form-title").textContent = "Add a meeting";
+  document.querySelector("#meeting-form-title").textContent = t("js.admin.add_meeting");
 });
 
 async function loadMemberships() {
   const course = selectedClass();
   const sequence = ++membershipSequence;
   if (!course) {
-    membershipList.innerHTML = state("Create or select a class before managing members.", "empty");
+    membershipList.innerHTML = state(t("js.admin.select_class_for_members"), "empty");
     return;
   }
-  membershipList.innerHTML = state(`Loading ${course.title} members…`);
+  membershipList.innerHTML = state(tf("js.admin.loading_members", { title: course.title }));
   try {
     const data = await request(`/api/classes/${course.id}/memberships`);
     if (sequence !== membershipSequence) return;
@@ -339,18 +345,18 @@ async function loadMemberships() {
         <div class="list-row-main">
           <div class="list-row-title">
             <h3>${escapeHtml(membership.user.full_name)}</h3>
-            <span class="pill pill-${escapeHtml(membership.role)}">${escapeHtml(membership.role)}</span>
+            <span class="pill pill-${escapeHtml(membership.role)}">${escapeHtml(roleLabel(membership.role))}</span>
           </div>
           <p>${escapeHtml(membership.user.email)}</p>
-          <p class="muted">Joined ${escapeHtml(formatDate(membership.created_at))}</p>
+          <p class="muted">${escapeHtml(tf("js.admin.joined", { date: formatDate(membership.created_at) }))}</p>
         </div>
         <div class="row-actions">
           <button class="btn btn-ghost btn-sm" type="button" data-membership-action="role" data-user-id="${membership.user_id}" data-role="${membership.role === "member" ? "visitor" : "member"}">
-            Make ${membership.role === "member" ? "visitor" : "member"}
+            ${escapeHtml(tf("js.admin.make_role", { role: roleLabel(membership.role === "member" ? "visitor" : "member") }))}
           </button>
-          <button class="btn btn-danger btn-sm" type="button" data-membership-action="remove" data-user-id="${membership.user_id}">Remove</button>
+          <button class="btn btn-danger btn-sm" type="button" data-membership-action="remove" data-user-id="${membership.user_id}">${escapeHtml(t("js.admin.remove"))}</button>
         </div>
-      </article>`).join("") : state("Nobody has joined this class yet.", "empty");
+      </article>`).join("") : state(t("js.admin.no_members_yet"), "empty");
   } catch (error) {
     membershipList.innerHTML = state(error.message, "error");
   }
@@ -361,15 +367,15 @@ membershipList.addEventListener("click", async (event) => {
   if (!button || !selectedClassId) return;
   const userId = Number(button.dataset.userId);
   const removing = button.dataset.membershipAction === "remove";
-  if (removing && !window.confirm("Remove this person from the class?")) return;
-  setBusy(button, true, removing ? "Removing…" : "Saving…");
+  if (removing && !window.confirm(t("js.admin.confirm_remove_member"))) return;
+  setBusy(button, true, removing ? t("js.admin.removing") : t("js.admin.saving"));
   try {
     await request(`/api/classes/${selectedClassId}/memberships/${userId}`, {
       method: removing ? "DELETE" : "PATCH",
       body: removing ? undefined : { role: button.dataset.role },
     });
     await loadMemberships();
-    showFeedback(removing ? "Membership removed." : "Membership role updated.");
+    showFeedback(removing ? t("js.admin.membership_removed") : t("js.admin.membership_updated"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -378,7 +384,7 @@ membershipList.addEventListener("click", async (event) => {
 });
 
 async function loadNews() {
-  newsList.innerHTML = state("Loading news…");
+  newsList.innerHTML = state(t("js.admin.loading_news"));
   try {
     const data = await request("/api/news?limit=100");
     newsItems = data.items;
@@ -397,7 +403,7 @@ const newsImageStatus = document.querySelector("#news-image-status");
 function updateImagePreview() {
   const url = newsImageInput.value.trim();
   newsImagePreview.innerHTML = url
-    ? `<img src="${escapeHtml(url)}" alt="Preview" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML=''" width="160" height="100">`
+    ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(t("js.admin.preview"))}" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML=''" width="160" height="100">`
     : "";
 }
 newsImageInput.addEventListener("input", updateImagePreview);
@@ -406,13 +412,13 @@ newsImageUploadBtn.addEventListener("click", () => newsImageFile.click());
 newsImageFile.addEventListener("change", async () => {
   const file = newsImageFile.files?.[0];
   if (!file) return;
-  setBusy(newsImageUploadBtn, true, "Uploading…");
-  newsImageStatus.textContent = `Uploading ${file.name}…`;
+  setBusy(newsImageUploadBtn, true, t("js.admin.uploading"));
+  newsImageStatus.textContent = tf("js.admin.uploading_file", { name: file.name });
   try {
     const result = await upload("/api/uploads", file);
     newsImageInput.value = result.image_url;
     updateImagePreview();
-    newsImageStatus.textContent = `Uploaded ${file.name}.`;
+    newsImageStatus.textContent = tf("js.admin.uploaded_file", { name: file.name });
   } catch (error) {
     newsImageStatus.textContent = error.message;
   } finally {
@@ -426,11 +432,11 @@ newsForm.addEventListener("submit", async (event) => {
   const data = new FormData(newsForm);
   const id = data.get("id");
   if (data.get("audience") === "members" && !data.get("class_id")) {
-    showFeedback("Choose a related class for members-only news.", "error");
+    showFeedback(t("js.admin.choose_related_class"), "error");
     return;
   }
   const button = newsForm.querySelector("button[type=submit]");
-  setBusy(button, true, "Saving…");
+  setBusy(button, true, t("js.admin.saving"));
   showFeedback("");
   try {
     await request(id ? `/api/news/${id}` : "/api/news", {
@@ -446,10 +452,10 @@ newsForm.addEventListener("submit", async (event) => {
     });
     newsForm.reset();
     newsForm.elements.id.value = "";
-    document.querySelector("#news-form-title").textContent = "Create a news post";
+    document.querySelector("#news-form-title").textContent = t("js.admin.create_news");
     updateImagePreview();
     await loadNews();
-    showFeedback(id ? "News post updated." : "News post published.");
+    showFeedback(id ? t("js.admin.news_updated") : t("js.admin.news_published"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -460,7 +466,7 @@ newsForm.addEventListener("submit", async (event) => {
 function resetNewsForm() {
   newsForm.reset();
   newsForm.elements.id.value = "";
-  document.querySelector("#news-form-title").textContent = "Create a news post";
+  document.querySelector("#news-form-title").textContent = t("js.admin.create_news");
   updateImagePreview();
 }
 
@@ -480,15 +486,15 @@ newsList.addEventListener("click", async (event) => {
     newsForm.elements.image_url.value = post.image_url ?? "";
     newsForm.elements.class_id.value = post.class_id ?? "";
     newsForm.elements.audience.value = post.audience;
-    document.querySelector("#news-form-title").textContent = "Edit news post";
+    document.querySelector("#news-form-title").textContent = t("js.admin.edit_news");
     updateImagePreview();
     newsForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (window.confirm(`Delete “${post.title}”?`)) {
-    setBusy(button, true, "Deleting…");
+  } else if (window.confirm(tf("js.admin.confirm_delete_news", { title: post.title }))) {
+    setBusy(button, true, t("js.admin.deleting"));
     try {
       await request(`/api/news/${id}`, { method: "DELETE" });
       await loadNews();
-      showFeedback("News post deleted.");
+      showFeedback(t("js.admin.news_deleted"));
     } catch (error) {
       showFeedback(error.message, "error");
     }
@@ -497,8 +503,8 @@ newsList.addEventListener("click", async (event) => {
 
 async function loadStudents(button = null) {
   const q = document.querySelector("#student-query").value.trim();
-  studentList.innerHTML = state("Loading students…");
-  if (button) setBusy(button, true, "Searching…");
+  studentList.innerHTML = state(t("js.admin.loading_students"));
+  if (button) setBusy(button, true, t("js.admin.searching"));
   try {
     const data = await request(`/api/students${query({ q, limit: 100 })}`);
     studentList.innerHTML = data.items.length ? data.items.map((student) => `
@@ -509,9 +515,9 @@ async function loadStudents(button = null) {
             <span class="pill pill-${escapeHtml(student.status)}">${escapeHtml(student.status)}</span>
           </div>
           <p>${escapeHtml(student.email)}</p>
-          <p class="muted">User ID ${student.id}${student.profile?.student_number ? ` · ${escapeHtml(student.profile.student_number)}` : ""}${student.profile?.faculty ? ` · ${escapeHtml(student.profile.faculty)}` : ""}${student.profile?.study_year ? ` · Year ${student.profile.study_year}` : ""}</p>
+          <p class="muted">${escapeHtml(tf("js.admin.user_id", { id: student.id }))}${student.profile?.student_number ? ` · ${escapeHtml(student.profile.student_number)}` : ""}${student.profile?.faculty ? ` · ${escapeHtml(student.profile.faculty)}` : ""}${student.profile?.study_year ? ` · ${escapeHtml(tf("js.admin.year", { year: student.profile.study_year }))}` : ""}</p>
         </div>
-      </article>`).join("") : state("No students match this search.", "empty");
+      </article>`).join("") : state(t("js.admin.no_students"), "empty");
   } catch (error) {
     studentList.innerHTML = state(error.message, "error");
   } finally {
@@ -526,7 +532,7 @@ document.querySelector("#student-search").addEventListener("submit", (event) => 
 
 async function loadApplications() {
   if (!isSuperadmin) return;
-  applicationList.innerHTML = state("Loading applications…");
+  applicationList.innerHTML = state(t("js.admin.loading_applications"));
   try {
     const status = document.querySelector("#application-status-filter").value;
     const data = await request(`/api/admin-applications${query({ status })}`);
@@ -539,20 +545,20 @@ async function loadApplications() {
           </div>
           <p>${escapeHtml(item.applicant.email)}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</p>
           <p class="pre-line">${escapeHtml(item.motivation)}</p>
-          <p class="muted">Submitted ${escapeHtml(formatDate(item.created_at))}</p>
-          ${item.decision_note ? `<p><strong>Decision note:</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
+          <p class="muted">${escapeHtml(tf("js.admin.submitted", { date: formatDate(item.created_at) }))}</p>
+          ${item.decision_note ? `<p><strong>${escapeHtml(t("js.admin.decision_note"))}</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
           ${item.status === "pending" ? `
             <div class="decision-controls">
-              <label>Decision note <span class="optional">Optional</span>
-                <input data-decision-note maxlength="500" placeholder="Note for the applicant">
+              <label>${escapeHtml(t("js.admin.decision_note"))} <span class="optional">${escapeHtml(t("js.admin.optional"))}</span>
+                <input data-decision-note maxlength="500" placeholder="${escapeHtml(t("js.admin.decision_note_placeholder"))}">
               </label>
               <div class="row-actions">
-                <button class="btn btn-primary btn-sm" type="button" data-application-action="approve" data-id="${item.id}">Approve</button>
-                <button class="btn btn-danger btn-sm" type="button" data-application-action="reject" data-id="${item.id}">Reject</button>
+                <button class="btn btn-primary btn-sm" type="button" data-application-action="approve" data-id="${item.id}">${escapeHtml(t("js.admin.approve"))}</button>
+                <button class="btn btn-danger btn-sm" type="button" data-application-action="reject" data-id="${item.id}">${escapeHtml(t("js.admin.reject"))}</button>
               </div>
             </div>` : ""}
         </div>
-      </article>`).join("") : state("No applications match this status.", "empty");
+      </article>`).join("") : state(t("js.admin.no_applications"), "empty");
   } catch (error) {
     applicationList.innerHTML = state(error.message, "error");
   }
@@ -566,14 +572,14 @@ applicationList.addEventListener("click", async (event) => {
   const action = button.dataset.applicationAction;
   const row = button.closest("[data-application-row]");
   const note = row.querySelector("[data-decision-note]")?.value.trim() || null;
-  setBusy(button, true, "Saving…");
+  setBusy(button, true, t("js.admin.saving"));
   try {
     await request(`/api/admin-applications/${button.dataset.id}/${action}`, {
       method: "POST",
       body: { note },
     });
     await Promise.all([loadApplications(), loadAdmins(), loadStudents()]);
-    showFeedback(`Application ${action === "approve" ? "approved" : "rejected"}.`);
+    showFeedback(t(action === "approve" ? "js.admin.application_approved" : "js.admin.application_rejected"));
   } catch (error) {
     showFeedback(error.message, "error");
   }
@@ -581,7 +587,7 @@ applicationList.addEventListener("click", async (event) => {
 
 async function loadAdmins() {
   if (!isSuperadmin) return;
-  adminDirectory.innerHTML = state("Loading administrators…");
+  adminDirectory.innerHTML = state(t("js.admin.loading_admins"));
   try {
     const data = await request("/api/admins?limit=100");
     adminDirectory.innerHTML = data.items.length ? data.items.map((admin) => `
@@ -592,9 +598,9 @@ async function loadAdmins() {
             <span class="pill">${escapeHtml(admin.role)}</span>
           </div>
           <p>${escapeHtml(admin.email)}</p>
-          <p class="muted">${escapeHtml(admin.profile?.position || "Administrator")}${admin.profile?.department ? ` · ${escapeHtml(admin.profile.department)}` : ""}</p>
+          <p class="muted">${escapeHtml(admin.profile?.position || t("js.admin.administrator"))}${admin.profile?.department ? ` · ${escapeHtml(admin.profile.department)}` : ""}</p>
         </div>
-      </article>`).join("") : state("No administrators found.", "empty");
+      </article>`).join("") : state(t("js.admin.no_admins"), "empty");
   } catch (error) {
     adminDirectory.innerHTML = state(error.message, "error");
   }
@@ -606,7 +612,7 @@ document.querySelector("#grant-admin-form").addEventListener("submit", async (ev
   const form = event.currentTarget;
   const data = new FormData(form);
   const button = form.querySelector("button[type=submit]");
-  setBusy(button, true, "Granting…");
+  setBusy(button, true, t("js.admin.granting"));
   try {
     await request("/api/admins/grant", {
       method: "POST",
@@ -618,7 +624,7 @@ document.querySelector("#grant-admin-form").addEventListener("submit", async (ev
     });
     form.reset();
     await Promise.all([loadAdmins(), loadStudents()]);
-    showFeedback("Administrator access granted.");
+    showFeedback(t("js.admin.admin_granted"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -642,18 +648,18 @@ async function initialise() {
   if (!currentUser) {
     access.innerHTML = `
       <section class="empty-panel">
-        <h2>Staff sign-in required</h2>
-        <p>Sign in with an administrator account to open this workspace.</p>
-        <a class="btn btn-primary" href="/register?next=%2Fadmin#login">Sign in</a>
+        <h2>${escapeHtml(t("js.admin.signin_title"))}</h2>
+        <p>${escapeHtml(t("js.admin.signin_body"))}</p>
+        <a class="btn btn-primary" href="/register?next=%2Fadmin#login">${escapeHtml(t("js.admin.sign_in"))}</a>
       </section>`;
     return;
   }
   if (currentUser.role !== "admin" && currentUser.role !== "superadmin") {
     access.innerHTML = `
       <section class="empty-panel">
-        <h2>Administrator access required</h2>
-        <p>Your student account does not have staff permissions. You can apply for administrator access from your account page.</p>
-        <a class="btn btn-primary" href="/register#account">Open your account</a>
+        <h2>${escapeHtml(t("js.admin.admin_required_title"))}</h2>
+        <p>${escapeHtml(t("js.admin.admin_required_body"))}</p>
+        <a class="btn btn-primary" href="/register#account">${escapeHtml(t("js.admin.open_account"))}</a>
       </section>`;
     return;
   }
@@ -681,15 +687,15 @@ analyticsForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = document.querySelector("#goatcounter-code");
   const button = analyticsForm.querySelector("button[type=submit]");
-  setBusy(button, true, "Saving…");
+  setBusy(button, true, t("js.admin.saving"));
   try {
     const saved = await request("/api/admin/settings", {
       method: "PUT",
       body: { goatcounter_code: input.value.trim() },
     });
     showFeedback(saved.goatcounter_code
-      ? "Analytics code saved. Reloading…"
-      : "Analytics code cleared. Reloading…");
+      ? t("js.admin.analytics_saved")
+      : t("js.admin.analytics_cleared"));
     window.location.reload();
   } catch (error) {
     showFeedback(error.message, "error");

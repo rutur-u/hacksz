@@ -7,6 +7,23 @@ export class ApiError extends Error {
   }
 }
 
+const _i18nNode = document.querySelector("#i18n-data");
+const _dictionary = _i18nNode ? JSON.parse(_i18nNode.textContent || "{}") : {};
+
+export function t(key, fallback = "") {
+  const text = _dictionary[key];
+  return text === undefined ? fallback || key : text;
+}
+
+export function tf(key, values = {}, fallback = "") {
+  return t(key, fallback).replace(/\{(\w+)\}/g, (_, name) =>
+    values[name] === undefined ? "" : String(values[name]));
+}
+
+export function formatStatus(status) {
+  return t(`status.${status}`, status);
+}
+
 function detailMessage(payload, fallback) {
   if (typeof payload?.detail === "string") return payload.detail;
   if (Array.isArray(payload?.detail)) {
@@ -130,15 +147,7 @@ export function formatTime(value) {
   return String(value ?? "").slice(0, 5);
 }
 
-export const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+export const WEEKDAYS = Array.from({ length: 7 }, (_, index) => t(`weekday.${index}`));
 
 export function setBusy(button, busy, busyLabel = "Working…") {
   if (busy) {

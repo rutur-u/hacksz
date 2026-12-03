@@ -1,13 +1,16 @@
-import { escapeHtml, request, state } from "./api.js";
+import { escapeHtml, request, state, t } from "./api.js";
 
 const mount = document.querySelector("#home-news");
+const dateLocale = document.documentElement.lang || "en";
 
 function newsArticle(post) {
   const date = new Date(post.published_at);
   const validDate = !Number.isNaN(date.getTime());
-  const day = validDate ? new Intl.DateTimeFormat("en", { day: "2-digit" }).format(date) : "—";
-  const month = validDate ? new Intl.DateTimeFormat("en", { month: "short" }).format(date) : "News";
-  const tag = post.audience === "members" ? "Members" : post.class_id ? "Club" : "Campus";
+  const day = validDate ? new Intl.DateTimeFormat(dateLocale, { day: "2-digit" }).format(date) : "—";
+  const month = validDate ? new Intl.DateTimeFormat(dateLocale, { month: "short" }).format(date) : t("js.news.club");
+  const tag = post.audience === "members"
+    ? t("js.news.members")
+    : post.class_id ? t("js.news.club") : t("js.news.campus");
   const imageHtml = post.image_url
     ? `<img class="news-image" src="${escapeHtml(post.image_url)}" alt="" loading="lazy" decoding="async">`
     : "";
@@ -30,15 +33,15 @@ function newsArticle(post) {
 }
 
 async function loadNews() {
-  mount.innerHTML = state("Loading news…");
+  mount.innerHTML = state(t("js.news.loading"));
   try {
     const data = await request("/api/news?limit=6");
     mount.innerHTML = data.items.length
       ? data.items.map(newsArticle).join("")
-      : state("No news has been published yet. Check back soon.", "empty");
+      : state(t("js.news.empty"), "empty");
   } catch (error) {
     mount.innerHTML = `${state(error.message, "error")}
-      <button class="btn btn-ghost btn-sm state-retry" type="button">Try again</button>`;
+      <button class="btn btn-ghost btn-sm state-retry" type="button">${escapeHtml(t("common.try_again"))}</button>`;
     mount.querySelector("button").addEventListener("click", loadNews, { once: true });
   }
 }

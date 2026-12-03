@@ -8,6 +8,7 @@ Run locally with::
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 from collections import defaultdict
@@ -19,8 +20,8 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
@@ -28,7 +29,7 @@ from app import content, i18n
 from app.api import api_router
 from app.config import GOATCOUNTER_CODE, SITE_URL
 from app.db import SessionLocal, get_db
-from app.models import ClassStatus, ExtraClass
+from app.models import ClassMeeting, ClassMembership, ClassStatus, ExtraClass
 from app.services import get_goatcounter_code
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -254,6 +255,9 @@ def render(request: Request, template_name: str, active: str, **context: object)
             "goatcounter_code": getattr(
                 request.state, "goatcounter_code", GOATCOUNTER_CODE
             ),
+            "i18n_json": json.dumps(
+                i18n.frontend_dictionary(locale), ensure_ascii=False
+            ),
             "t": lambda key, **values: i18n.translate(locale, key, **values),
             **context,
         },
@@ -311,11 +315,39 @@ def sitemap_xml() -> Response:
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request) -> HTMLResponse:
+    """Landing page built from the live catalogue, never from mock content."""
+    published = ExtraClass.status == ClassStatus.PUBLISHED
+    with SessionLocal() as db:
+        clubs = db.scalars(
+            select(ExtraClass)
+            .where(published)
+            .options(selectinload(ExtraClass.meetings))
+            .order_by(ExtraClass.created_at.desc())
+            .limit(6)
+        ).all()
+        stats = {
+            "clubs": db.scalar(
+                select(func.count()).select_from(ExtraClass).where(published)
+            )
+            or 0,
+            "members": db.scalar(
+                select(func.count(func.distinct(ClassMembership.user_id)))
+            )
+            or 0,
+            "meetings": db.scalar(
+                select(func.count())
+                .select_from(ClassMeeting)
+                .join(ExtraClass, ExtraClass.id == ClassMeeting.class_id)
+                .where(published)
+            )
+            or 0,
+        }
     return render(
         request,
         "index.html",
         active="home",
-        news=content.NEWS,
+        clubs=clubs,
+        stats=stats,
         quick_links=content.QUICK_LINKS,
     )
 
