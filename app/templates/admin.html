@@ -44,6 +44,10 @@
         </div>
         <button class="btn btn-primary btn-sm" id="new-class" type="button" data-superadmin hidden>New class</button>
       </div>
+      <p class="muted" id="class-create-note" hidden>
+        Only the main admin can create or edit classes. Ask a superadmin to publish the
+        club, then add its weekly meetings in the Meetings tab.
+      </p>
       <form id="class-form" class="panel stack-form inset-panel" data-superadmin hidden>
         <h3 id="class-form-title">Create a class</h3>
         <input type="hidden" name="id">
@@ -78,8 +82,8 @@
         <div class="field field-short">
           <label for="admin-class-status">Status</label>
           <select id="admin-class-status" name="status">
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
+            <option value="published" selected>Published — visible to students</option>
+            <option value="draft">Draft — staff only</option>
             <option value="archived">Archived</option>
           </select>
         </div>
@@ -282,6 +286,24 @@
           <p class="muted">Real visitor numbers from GoatCounter — no cookies, privacy-friendly.</p>
         </div>
       </div>
+      <form id="analytics-form" class="panel stack-form inset-panel">
+        <div class="field">
+          <label for="goatcounter-code">GoatCounter site code</label>
+          <input id="goatcounter-code" name="goatcounter_code" maxlength="60"
+                 placeholder="e.g. smbuclubs" value="{{ goatcounter_code }}">
+          <p class="muted">
+            Just the subdomain: <code>smbuclubs</code> for
+            <code>smbuclubs.goatcounter.com</code>. Save here and the counter starts
+            on the next page load — no redeploy. Leave empty to fall back to the
+            <code>GOATCOUNTER_CODE</code> environment variable.
+          </p>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save analytics</button>
+          <a class="btn btn-ghost btn-sm" href="https://www.goatcounter.com/signup"
+             target="_blank" rel="noopener">Create a free site ↗</a>
+        </div>
+      </form>
       {% if goatcounter_code %}
       <div class="analytics-frame">
         <iframe
@@ -301,9 +323,9 @@
       </div>
       {% else %}
       <div class="state">
-        Analytics are not configured yet. Set the <code>GOATCOUNTER_CODE</code> environment variable on Render
-        (create a free site at <a href="https://www.goatcounter.com" target="_blank" rel="noopener">goatcounter.com</a>)
-        to see live visitor traffic here.
+        Analytics are off. Create a free site at
+        <a href="https://www.goatcounter.com" target="_blank" rel="noopener">goatcounter.com</a>,
+        paste its code above and save — live visitor traffic appears here right after.
       </div>
       {% endif %}
     </section>

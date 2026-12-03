@@ -15,19 +15,21 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
 from app import content, i18n
 from app.api import api_router
 from app.config import GOATCOUNTER_CODE, SITE_URL
-from app.db import SessionLocal
+from app.db import SessionLocal, get_db
 from app.models import ClassStatus, ExtraClass
+from app.services import get_goatcounter_code
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -39,7 +41,18 @@ templates.env.globals.update(
     goatcounter_code=GOATCOUNTER_CODE,
 )
 
-app = FastAPI(title=content.SITE_NAME, version="0.1.0")
+def _load_analytics_code(request: Request, db: Session = Depends(get_db)) -> None:
+    """Resolve the GoatCounter code once per page; API calls skip the query."""
+    if request.url.path.startswith(("/api", "/static", "/healthz")):
+        return
+    request.state.goatcounter_code = get_goatcounter_code(db, GOATCOUNTER_CODE)
+
+
+app = FastAPI(
+    title=content.SITE_NAME,
+    version="0.1.0",
+    dependencies=[Depends(_load_analytics_code)],
+)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
 
@@ -238,6 +251,9 @@ def render(request: Request, template_name: str, active: str, **context: object)
             "locale": locale,
             "languages": i18n.LANGUAGES,
             "site_name": i18n.translate(locale, "site.name"),
+            "goatcounter_code": getattr(
+                request.state, "goatcounter_code", GOATCOUNTER_CODE
+            ),
             "t": lambda key, **values: i18n.translate(locale, key, **values),
             **context,
         },

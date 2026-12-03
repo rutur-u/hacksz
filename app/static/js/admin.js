@@ -665,6 +665,7 @@ async function initialise() {
   document.querySelectorAll(".tabs [data-superadmin], #new-class").forEach((element) => {
     element.hidden = !isSuperadmin;
   });
+  document.querySelector("#class-create-note").hidden = isSuperadmin;
   showTab("classes");
   await Promise.all([
     loadClasses(),
@@ -674,5 +675,27 @@ async function initialise() {
     loadAdmins(),
   ]);
 }
+
+const analyticsForm = document.querySelector("#analytics-form");
+analyticsForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#goatcounter-code");
+  const button = analyticsForm.querySelector("button[type=submit]");
+  setBusy(button, true, "Saving…");
+  try {
+    const saved = await request("/api/admin/settings", {
+      method: "PUT",
+      body: { goatcounter_code: input.value.trim() },
+    });
+    showFeedback(saved.goatcounter_code
+      ? "Analytics code saved. Reloading…"
+      : "Analytics code cleared. Reloading…");
+    window.location.reload();
+  } catch (error) {
+    showFeedback(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
 
 initialise();
