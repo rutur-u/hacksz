@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api import (
     admin_applications,
+    admin_settings,
     admins,
     auth,
     classes,
@@ -14,6 +15,7 @@ from app.api import (
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(auth.router)
+api_router.include_router(admin_settings.router)
 api_router.include_router(admin_applications.router)
 api_router.include_router(students.router)
 api_router.include_router(admins.router)

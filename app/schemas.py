@@ -292,3 +292,20 @@ class NewsOut(ORMModel):
 class NewsList(BaseModel):
     items: list[NewsOut]
     total: int
+
+
+class GoatCounterSettings(BaseModel):
+    """GoatCounter site code: the subdomain part only, empty disables analytics."""
+
+    goatcounter_code: str = Field(default="", max_length=60)
+
+    @field_validator("goatcounter_code")
+    @classmethod
+    def _validate_code(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not value:
+            return ""
+        allowed = all(ch.isalnum() and ch.isascii() or ch == "-" for ch in value)
+        if not allowed or value.startswith("-") or value.endswith("-"):
+            raise ValueError("use lowercase letters, digits and dashes only")
+        return value

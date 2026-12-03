@@ -327,3 +327,13 @@ class NewsPost(Base):
 
     course: Mapped[ExtraClass | None] = relationship(foreign_keys=[class_id])
     author: Mapped[User | None] = relationship(foreign_keys=[author_id])
+
+
+class SiteSetting(Base):
+    """Key/value settings the admin panel can change without a redeploy."""
+
+    __tablename__ = "site_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(500), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

@@ -85,6 +85,36 @@ def test_visitors_self_join_with_one_role_per_club(
     assert client.post("/api/classes/999/membership").status_code == 404
 
 
+def test_my_classes_lists_joined_classes(
+    client: TestClient,
+    register: Callable[..., dict[str, object]],
+    login: Callable[[str, str], None],
+    superadmin: User,
+) -> None:
+    course = _create_class(client, superadmin, login)
+    for meeting in (OPEN_MEETING, MEMBERS_MEETING):
+        response = client.post(
+            f"/api/classes/{course['id']}/meetings", json=meeting
+        )
+        assert response.status_code == 201, response.text
+
+    register(email="sam@uni.edu", password="secret123", full_name="Sam Wu")
+    login("sam@uni.edu", "secret123")
+
+    empty = client.get("/api/classes/mine")
+    assert empty.status_code == 200
+    assert empty.json() == {"items": [], "total": 0}
+
+    _join(client, course["id"])
+    data = client.get("/api/classes/mine").json()
+    assert data["total"] == 1
+    item = data["items"][0]
+    assert item["id"] == course["id"]
+    assert item["viewer_role"] == "visitor"
+    # A visitor never sees members-only slots, so the calendar stays honest.
+    assert [m["audience"] for m in item["meetings"]] == ["everyone"]
+
+
 def test_staff_manage_memberships(
     client: TestClient,
     register: Callable[..., dict[str, object]],

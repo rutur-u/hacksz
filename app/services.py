@@ -26,6 +26,7 @@ from app.models import (
     NewsAudience,
     NewsPost,
     Role,
+    SiteSetting,
     StudentProfile,
     User,
     UserStatus,
@@ -756,3 +757,41 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
     )
     db.delete(post)
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Runtime settings (editable from the admin panel)
+# ---------------------------------------------------------------------------
+
+GOATCOUNTER_SETTING = "goatcounter_code"
+
+
+def site_settings(db: Session) -> dict[str, str]:
+    """Every stored setting as a plain dict; absent keys are simply missing."""
+    return {row.key: row.value for row in db.scalars(select(SiteSetting)).all()}
+
+
+def get_goatcounter_code(db: Session, fallback: str = "") -> str:
+    """Admin-set code wins over the environment; both empty means analytics off."""
+    row = db.get(SiteSetting, GOATCOUNTER_SETTING)
+    if row is not None and row.value.strip():
+        return row.value.strip()
+    return fallback
+
+
+def set_goatcounter_code(db: Session, code: str) -> str:
+    """Store the code, or clear it so the environment value applies again."""
+    value = code.strip()
+    row = db.get(SiteSetting, GOATCOUNTER_SETTING)
+    if not value:
+        if row is not None:
+            db.delete(row)
+            db.commit()
+        return ""
+    if row is None:
+        row = SiteSetting(key=GOATCOUNTER_SETTING, value=value)
+        db.add(row)
+    else:
+        row.value = value
+    db.commit()
+    return value
