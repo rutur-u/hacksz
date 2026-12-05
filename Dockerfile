@@ -16,4 +16,7 @@ COPY app ./app
 EXPOSE 8000
 
 # Migrations run on every boot; they are idempotent. One worker only: SQLite.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# `python -m uvicorn` is used instead of the bare `uvicorn` console script
+# to avoid PATH issues in the slim image. The PORT env var is provided by
+# Render; falls back to 8000 for local Docker runs.
+CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
