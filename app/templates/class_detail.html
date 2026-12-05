@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}Class details &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('classes.heading') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <div class="detail-page" data-class-id="{{ class_id }}">
-  <a class="back-link" href="/classes">{{ icon("arrow-left") }} Back to all classes</a>
+  <a class="back-link" href="/classes">{{ icon("arrow-left") }} {{ t('js.detail.back') }}</a>
   <div id="class-detail" aria-live="polite">
-    <div class="state" role="status">Loading class details…</div>
+    <div class="state" role="status">{{ t('js.detail.loading') }}</div>
   </div>
 </div>
 {% endblock %}

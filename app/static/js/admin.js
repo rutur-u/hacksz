@@ -4,9 +4,12 @@ import {
   formatDate,
   formatTime,
   getMe,
+  localizeItem,
+  localizeList,
   query,
   request,
   setBusy,
+  showConfirm,
   state,
   t,
   tf,
@@ -27,6 +30,9 @@ const newsList = document.querySelector("#news-list");
 const studentList = document.querySelector("#student-list");
 const applicationList = document.querySelector("#admin-application-list");
 const adminDirectory = document.querySelector("#admin-directory");
+const myClassesList = document.querySelector("#my-classes-list");
+
+const WEEKDAY_ABBR = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 let currentUser = null;
 let isSuperadmin = false;
@@ -34,6 +40,9 @@ let classes = [];
 let newsItems = [];
 let selectedClassId = null;
 let membershipSequence = 0;
+
+// Track weekday → time bindings for the schedule builder
+let scheduleBindings = new Map(); // weekday (int) → time input element
 
 function optional(value) {
   return value.trim() || null;
@@ -61,7 +70,161 @@ function showTab(name) {
     panel.hidden = panel.dataset.panel !== name;
   });
   if (name === "members") loadMemberships();
+  if (name === "my-classes") loadMyClasses();
 }
+
+// ---------------------------------------------------------------------------
+// Schedule builder: weekday checkboxes → time inputs + conflict warnings
+// ---------------------------------------------------------------------------
+
+function initScheduleBuilder() {
+  const checkboxes = document.querySelectorAll("[data-weekday]");
+  checkboxes.forEach((cb) => {
+    cb.addEventListener("change", () => {
+      renderScheduleTimeInputs();
+      checkScheduleConflicts();
+    });
+  });
+  // Live check on time input changes via delegation
+  document.querySelector("#schedule-time-inputs").addEventListener("change", (event) => {
+    if (event.target.matches('input[type="time"]')) checkScheduleConflicts();
+  });
+}
+
+function renderScheduleTimeInputs(presetMeetings = []) {
+  const container = document.querySelector("#schedule-time-inputs");
+  container.innerHTML = "";
+  scheduleBindings.clear();
+
+  // Preset map from existing meetings (used when editing a class)
+  const presetByDay = new Map();
+  for (const m of presetMeetings) {
+    if (m.start_time) presetByDay.set(m.weekday, m.start_time.slice(0, 5));
+  }
+
+  document.querySelectorAll("[data-weekday]").forEach((cb) => {
+    if (!cb.checked) return;
+    const dayEl = document.createElement("div");
+    dayEl.className = "schedule-day-row";
+    dayEl.dataset.day = cb.value;
+    dayEl.innerHTML = `
+      <span class="day-label">${WEEKDAY_ABBR[Number(cb.value)]}</span>
+      <input type="time" class="schedule-time" data-time-input data-weekday="${cb.value}"
+             ${presetByDay.get(Number(cb.value)) ? `value="${presetByDay.get(Number(cb.value))}"` : ""} required>
+    `;
+    container.appendChild(dayEl);
+    scheduleBindings.set(Number(cb.value), dayEl.querySelector("[data-time-input]"));
+  });
+}
+
+function getScheduleMeetings() {
+  const meetings = [];
+  scheduleBindings.forEach((input, weekday) => {
+    if (!input.value) return;
+    const [h, m] = input.value.split(":").map(Number);
+    meetings.push({
+      weekday,
+      start_time: input.value,
+      end_time: `${String(h).padStart(2, "0")}:${String((m + 50) % 60).padStart(2, "0")}`,
+      room: null,
+    });
+  });
+  return meetings;
+}
+
+async function checkScheduleConflicts(excludeClassId = null) {
+  const warningEl = document.querySelector("#schedule-conflict-warning");
+  warningEl.hidden = true;
+  warningEl.textContent = "";
+  const location = document.querySelector("#admin-class-location").value.trim();
+  for (const meeting of getScheduleMeetings()) {
+    try {
+      const result = await request("/api/classes/conflicts", {
+        method: "POST",
+        body: {
+          weekday: meeting.weekday,
+          start_time: meeting.start_time,
+          room: location || null,
+          exclude_class_id: excludeClassId,
+        },
+      });
+      if (result.has_conflict && result.conflicts.length) {
+        const days = result.conflicts
+          .map((c) => `${escapeHtml(c.class_title)} (${escapeHtml(WEEKDAY_ABBR[meeting.weekday])} ${escapeHtml(meeting.start_time)})`)
+          .join(", ");
+        warningEl.innerHTML = `${escapeHtml(t("admin.classes.schedule_conflict"))}: ${days}`;
+        warningEl.hidden = false;
+        return; // Show first conflict found
+      }
+    } catch {
+      // Don't block form submit if conflict check fails
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Location suggestions (datalist)
+// ---------------------------------------------------------------------------
+
+async function fillLocationSuggestions() {
+  const datalist = document.querySelector("#location-suggestions");
+  if (!datalist.dataset.populated) {
+    try {
+      const data = await request("/api/classes?limit=100");
+      const locations = new Set();
+      for (const c of data.items) if (c.location) locations.add(c.location);
+      datalist.innerHTML = [...locations]
+        .sort()
+        .map((loc) => `<option value="${escapeHtml(loc)}"></option>`)
+        .join("");
+      datalist.dataset.populated = "1";
+    } catch {
+      datalist.innerHTML = "";
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// My Classes tab
+// ---------------------------------------------------------------------------
+
+async function loadMyClasses() {
+  myClassesList.innerHTML = state(t("admin.my_classes.loading"));
+  try {
+    const data = await request("/api/classes/created-by-me");
+    const classes = localizeList(data.items);
+    if (!classes.length) {
+      myClassesList.innerHTML = state(t("admin.my_classes.empty"), "empty");
+      return;
+    }
+    myClassesList.innerHTML = classes.map((course) => {
+      const creator = course.created_by_name
+        ? `<span class="creator-pill">${escapeHtml(course.created_by_name)}</span>` : "";
+      const capacity = course.capacity
+        ? `${course.member_count}/${course.capacity}`
+        : `${course.member_count}`;
+      return `
+      <article class="list-row" data-my-class="${course.id}">
+        <div class="list-row-main">
+          <div class="list-row-title">
+            <h3>${escapeHtml(course.title)}</h3>
+            <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
+            ${creator}
+          </div>
+          <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
+          <p>${escapeHtml(course.description || "")}</p>
+          <p class="muted">${course.meetings.length} ${escapeHtml(t("admin.classes.schedule_slots"))} · ${escapeHtml(capacity)} ${escapeHtml(t("admin.classes.members"))}</p>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-ghost btn-sm" href="/classes/${course.id}">${escapeHtml(t("js.admin.view"))}</a>
+        </div>
+      </article>`;
+    }).join("");
+  } catch (error) {
+    myClassesList.innerHTML = state(error.message, "error");
+  }
+}
+
 
 function renderClassOptions() {
   const options = classes.map((course) =>
@@ -77,16 +240,26 @@ function renderClassOptions() {
 }
 
 function renderClasses() {
-  classList.innerHTML = classes.length ? classes.map((course) => `
+  classList.innerHTML = classes.length ? classes.map((course) => {
+    const capacityInfo = course.capacity
+      ? `<span class="capacity-counter${course.capacity && (course.member_count >= course.capacity) ? " is_full" : ""}">
+          ${escapeHtml(String(course.member_count))}/${escapeHtml(String(course.capacity))} ${escapeHtml(t("admin.classes.spots"))}
+        </span>`
+      : `<span class="capacity-counter">${escapeHtml(String(course.member_count))} ${escapeHtml(t("admin.classes.members"))}</span>`;
+    const creator = course.created_by_name
+      ? `<span class="creator-pill">${escapeHtml(t("admin.classes.created_by"))} ${escapeHtml(course.created_by_name)}</span>`
+      : "";
+    return `
     <article class="list-row${course.id === selectedClassId ? " is-selected" : ""}" data-class-row="${course.id}">
       <div class="list-row-main">
         <div class="list-row-title">
           <h3>${escapeHtml(course.title)}</h3>
           <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
+          ${creator}
         </div>
-        <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}</p>
+        <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
         <p>${escapeHtml(course.description || t("js.admin.no_description"))}</p>
-        <p class="muted">${tf(course.meetings.length === 1 ? "js.admin.weekly_slots_one" : "js.admin.weekly_slots_many", { count: course.meetings.length })}${course.capacity ? ` · ${tf("js.admin.capacity", { capacity: course.capacity })}` : ""}</p>
+        <p class="muted">${tf(course.meetings.length === 1 ? "js.admin.weekly_slots_one" : "js.admin.weekly_slots_many", { count: course.meetings.length })}${capacityInfo ? ` · ${capacityInfo}` : ""}${course.age_min || course.age_max ? ` · ${escapeHtml(t("admin.classes.age_range"))}: ${course.age_min ?? "?"}–${course.age_max ?? "?"}` : ""}</p>
       </div>
       <div class="row-actions">
         <button class="btn btn-ghost btn-sm" type="button" data-action="select" data-id="${course.id}">${escapeHtml(t("js.admin.select"))}</button>
@@ -95,8 +268,10 @@ function renderClasses() {
           <button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="${course.id}">${escapeHtml(t("js.admin.edit"))}</button>
           ${course.status !== "archived" ? `<button class="btn btn-danger btn-sm" type="button" data-action="archive" data-id="${course.id}">${escapeHtml(t("js.admin.archive"))}</button>` : ""}
         ` : ""}
+        ${(course.created_by_id && course.created_by_id === currentUser?.id) ? `<button class="btn btn-danger btn-sm" type="button" data-action="delete" data-id="${course.id}">${escapeHtml(t("js.admin.delete_class"))}</button>` : ""}
       </div>
-    </article>`).join("") : state(t("js.admin.no_classes_yet"), "empty");
+    </article>`;
+  }).join("") : state(t("js.admin.no_classes_yet"), "empty");
 }
 
 function renderMeetings() {
@@ -152,7 +327,7 @@ function renderNews() {
 }
 
 async function reloadClass(classId) {
-  const updated = await request(`/api/classes/${classId}`);
+  const updated = localizeItem(await request(`/api/classes/${classId}`));
   classes = classes.map((course) => course.id === classId ? updated : course);
   renderClasses();
   renderClassOptions();
@@ -163,7 +338,7 @@ async function loadClasses() {
   classList.innerHTML = state(t("js.admin.loading_classes"));
   try {
     const data = await request("/api/classes?limit=100");
-    classes = data.items;
+    classes = localizeList(data.items);
     if (!classes.some((course) => course.id === selectedClassId)) {
       selectedClassId = classes[0]?.id ?? null;
     }
@@ -181,16 +356,48 @@ function openClassForm(course = null) {
   classForm.reset();
   classForm.hidden = false;
   classForm.elements.id.value = course?.id ?? "";
-  classForm.elements.code.required = !course;
+  const codeInput = classForm.elements.code;
+  if (!course) {
+    // Auto-fill next code from the highest existing club + 1 (backend may refill
+    // on submit if there was a gap, but this gives the user a preview).
+    const maxExistingCode = Math.max(
+      0, ...classes.map((c) => parseInt(c.code, 10) || 0)
+    );
+    const preview = String(maxExistingCode + 1).padStart(4, "0");
+    codeInput.value = preview;
+    codeInput.disabled = true;
+    codeInput.readOnly = true;
+    codeInput.removeAttribute("required");
+    // Keep the label visible as informational ("auto-assigned"); hint text below.
+  } else {
+    codeInput.value = course.code ?? "";
+    codeInput.disabled = true;
+    codeInput.readOnly = true;
+  }
   document.querySelector("#class-code-field").hidden = Boolean(course);
   document.querySelector("#class-form-title").textContent = course ? t("js.admin.edit_class") : t("js.admin.create_class");
+
+  // Reset weekday checkboxes + render empty schedule
+  document.querySelectorAll("[data-weekday]").forEach((cb) => { cb.checked = false; });
+
   if (course) {
-    ["title", "teacher_name", "category", "capacity", "description", "status"].forEach((name) => {
-      classForm.elements[name].value = course[name] ?? "";
+    ["title", "teacher_name", "teacher_contact", "category", "capacity",
+     "location", "age_min", "age_max", "description", "status"].forEach((name) => {
+      if (classForm.elements[name]) classForm.elements[name].value = course[name] ?? "";
     });
+    // Pre-check weekdays that have meetings
+    (course.meetings || []).forEach((m) => {
+      const cb = document.querySelector(`[data-weekday][value="${m.weekday}"]`);
+      if (cb) cb.checked = true;
+    });
+    renderScheduleTimeInputs(course.meetings || []);
+  } else {
+    renderScheduleTimeInputs([]);
   }
   classForm.scrollIntoView({ behavior: "smooth", block: "start" });
   classForm.elements.title.focus();
+  fillLocationSuggestions();
+  checkScheduleConflicts(course?.id ?? null);
 }
 
 classForm.addEventListener("submit", async (event) => {
@@ -198,20 +405,42 @@ classForm.addEventListener("submit", async (event) => {
   const button = classForm.querySelector("button[type=submit]");
   const data = new FormData(classForm);
   const id = data.get("id");
+
+  // Frontend validation — required fields marked with *
+  // NOTE: code is auto-assigned server-side; disabled inputs are excluded
+  // from FormData, so we no longer validate it here.
+  const errors = [];
+  if (!data.get("title").trim()) errors.push(t("admin.field.title") + " — " + t("js.admin.required"));
+  if (!data.get("teacher_name").trim()) errors.push(t("admin.classes.teacher") + " — " + t("js.admin.required"));
+  if (!data.get("location").trim()) errors.push(t("admin.classes.location") + " — " + t("js.admin.required"));
+  const meetings = getScheduleMeetings();
+  if (!meetings.length) errors.push(t("admin.classes.schedule_required"));
+  if (errors.length) {
+    showFeedback(errors.join("<br>"), "error");
+    return;
+  }
+
   const body = {
     title: data.get("title").trim(),
     description: optional(data.get("description")),
     category: optional(data.get("category")),
     teacher_name: data.get("teacher_name").trim(),
+    teacher_contact: optional(data.get("teacher_contact")),
     capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
+    location: optional(data.get("location")),
+    age_min: data.get("age_min") ? Number(data.get("age_min")) : null,
+    age_max: data.get("age_max") ? Number(data.get("age_max")) : null,
     status: data.get("status"),
+    meetings,
   };
+  // NOTE: code is intentionally NOT included — the backend auto-assigns it.
+
   setBusy(button, true, t("js.admin.saving"));
   showFeedback("");
   try {
     const saved = await request(id ? `/api/classes/${id}` : "/api/classes", {
       method: id ? "PATCH" : "POST",
-      body: id ? body : { ...body, code: data.get("code").trim() },
+      body,
     });
     selectedClassId = saved.id;
     classForm.hidden = true;
@@ -222,6 +451,12 @@ classForm.addEventListener("submit", async (event) => {
   } finally {
     setBusy(button, false);
   }
+});
+
+// Re-check conflicts when location changes
+document.querySelector("#admin-class-location")?.addEventListener("change", () => {
+  const id = classForm.elements?.id?.value;
+  checkScheduleConflicts(id ? Number(id) : null);
 });
 
 document.querySelector("#new-class").addEventListener("click", () => openClassForm());
@@ -243,12 +478,36 @@ classList.addEventListener("click", async (event) => {
   } else if (button.dataset.action === "edit" && isSuperadmin) {
     openClassForm(course);
   } else if (button.dataset.action === "archive" && isSuperadmin) {
-    if (!window.confirm(tf("js.admin.confirm_archive", { title: course.title }))) return;
+    if (!(await showConfirm({
+      title: t("js.admin.confirm_title_archive"),
+      message: tf("js.admin.confirm_archive", { title: course.title }),
+      confirmLabel: t("js.admin.archive"),
+      cancelLabel: t("js.modal.cancel"),
+      danger: true,
+    }))) return;
     setBusy(button, true, t("js.admin.archiving"));
     try {
       await request(`/api/classes/${id}/archive`, { method: "POST" });
       await loadClasses();
+      await loadMyClasses();
       showFeedback(t("js.admin.class_archived"));
+    } catch (error) {
+      showFeedback(error.message, "error");
+    }
+  } else if (button.dataset.action === "delete") {
+    if (!(await showConfirm({
+      title: t("js.admin.confirm_title_delete"),
+      message: tf("js.admin.confirm_delete_class", { title: course.title }),
+      confirmLabel: t("js.admin.delete_class"),
+      cancelLabel: t("js.modal.cancel"),
+      danger: true,
+    }))) return;
+    setBusy(button, true, t("js.admin.deleting"));
+    try {
+      await request(`/api/classes/${id}`, { method: "DELETE" });
+      await loadClasses();
+      await loadMyClasses();
+      showFeedback(t("js.admin.class_deleted"));
     } catch (error) {
       showFeedback(error.message, "error");
     }
@@ -311,14 +570,23 @@ meetingList.addEventListener("click", async (event) => {
     meetingForm.elements.audience.value = meeting.audience;
     document.querySelector("#meeting-form-title").textContent = t("js.admin.edit_meeting");
     meetingForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (window.confirm(t("js.admin.confirm_delete_meeting"))) {
-    setBusy(button, true, t("js.admin.deleting"));
-    try {
-      await request(`/api/classes/${course.id}/meetings/${meeting.id}`, { method: "DELETE" });
-      await reloadClass(course.id);
-      showFeedback(t("js.admin.meeting_deleted"));
-    } catch (error) {
-      showFeedback(error.message, "error");
+  } else {
+    const ok = await showConfirm({
+      title: t("js.admin.confirm_title_delete"),
+      message: t("js.admin.confirm_delete_meeting"),
+      confirmLabel: t("js.admin.delete"),
+      cancelLabel: t("js.modal.cancel"),
+      danger: true,
+    });
+    if (ok) {
+      setBusy(button, true, t("js.admin.deleting"));
+      try {
+        await request(`/api/classes/${course.id}/meetings/${meeting.id}`, { method: "DELETE" });
+        await reloadClass(course.id);
+        showFeedback(t("js.admin.meeting_deleted"));
+      } catch (error) {
+        showFeedback(error.message, "error");
+      }
     }
   }
 });
@@ -367,7 +635,13 @@ membershipList.addEventListener("click", async (event) => {
   if (!button || !selectedClassId) return;
   const userId = Number(button.dataset.userId);
   const removing = button.dataset.membershipAction === "remove";
-  if (removing && !window.confirm(t("js.admin.confirm_remove_member"))) return;
+  if (removing && !(await showConfirm({
+    title: t("js.admin.confirm_title_delete"),
+    message: t("js.admin.confirm_remove_member"),
+    confirmLabel: t("js.admin.remove"),
+    cancelLabel: t("js.modal.cancel"),
+    danger: true,
+  }))) return;
   setBusy(button, true, removing ? t("js.admin.removing") : t("js.admin.saving"));
   try {
     await request(`/api/classes/${selectedClassId}/memberships/${userId}`, {
@@ -387,7 +661,7 @@ async function loadNews() {
   newsList.innerHTML = state(t("js.admin.loading_news"));
   try {
     const data = await request("/api/news?limit=100");
-    newsItems = data.items;
+    newsItems = localizeList(data.items);
     renderNews();
   } catch (error) {
     newsList.innerHTML = state(error.message, "error");
@@ -489,14 +763,23 @@ newsList.addEventListener("click", async (event) => {
     document.querySelector("#news-form-title").textContent = t("js.admin.edit_news");
     updateImagePreview();
     newsForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (window.confirm(tf("js.admin.confirm_delete_news", { title: post.title }))) {
-    setBusy(button, true, t("js.admin.deleting"));
-    try {
-      await request(`/api/news/${id}`, { method: "DELETE" });
-      await loadNews();
-      showFeedback(t("js.admin.news_deleted"));
-    } catch (error) {
-      showFeedback(error.message, "error");
+  } else {
+    const ok = await showConfirm({
+      title: t("js.admin.confirm_title_delete"),
+      message: tf("js.admin.confirm_delete_news", { title: post.title }),
+      confirmLabel: t("js.admin.delete"),
+      cancelLabel: t("js.modal.cancel"),
+      danger: true,
+    });
+    if (ok) {
+      setBusy(button, true, t("js.admin.deleting"));
+      try {
+        await request(`/api/news/${id}`, { method: "DELETE" });
+        await loadNews();
+        showFeedback(t("js.admin.news_deleted"));
+      } catch (error) {
+        showFeedback(error.message, "error");
+      }
     }
   }
 });
@@ -672,7 +955,18 @@ async function initialise() {
     element.hidden = !isSuperadmin;
   });
   document.querySelector("#class-create-note").hidden = isSuperadmin;
-  showTab("classes");
+
+  // Schedule builder + new class form infrastructure
+  initScheduleBuilder();
+  renderScheduleTimeInputs([]);
+  fillLocationSuggestions();
+  document.querySelector("#refresh-my-classes")?.addEventListener("click", loadMyClasses);
+
+  // Read ?tab=news from URL (used by the "Publish news" header button)
+  const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  const validTabs = ["classes", "my-classes", "meetings", "members", "news", "analytics", "students", "applications", "admins"];
+  showTab(validTabs.includes(requestedTab) ? requestedTab : "classes");
+
   await Promise.all([
     loadClasses(),
     loadNews(),

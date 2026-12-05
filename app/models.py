@@ -12,6 +12,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     ForeignKey,
@@ -86,6 +87,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    username: Mapped[str | None] = mapped_column(String(60), unique=True, index=True)
     full_name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[Role] = mapped_column(enum_column(Role, "user_role"), default=Role.STUDENT)
@@ -216,6 +218,10 @@ class ExtraClass(Base):
     category: Mapped[str | None] = mapped_column(String(80))
     teacher_name: Mapped[str] = mapped_column(String(120))
     capacity: Mapped[int | None]
+    location: Mapped[str | None] = mapped_column(String(200))
+    teacher_contact: Mapped[str | None] = mapped_column(String(200))
+    age_min: Mapped[int | None]
+    age_max: Mapped[int | None]
     status: Mapped[ClassStatus] = mapped_column(
         enum_column(ClassStatus, "class_status"),
         default=ClassStatus.DRAFT,
@@ -321,6 +327,7 @@ class NewsPost(Base):
         enum_column(NewsAudience, "news_audience"), default=NewsAudience.PUBLIC
     )
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     published_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

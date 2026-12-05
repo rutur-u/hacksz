@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
@@ -56,6 +56,96 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
+
+
+# ---------------------------------------------------------------------------
+# Startup: ensure pinned launch news exists
+# ---------------------------------------------------------------------------
+@app.on_event("startup")
+def _ensure_seeded_content() -> None:
+    from app.db import SessionLocal
+    from app.models import NewsPost
+    from app.services import utcnow
+
+    db = SessionLocal()
+    try:
+        # Pinned launch news — guaranteed first (pinned=True)
+        launch_title = "A new website has launched — smbuclubs"
+        if not db.scalar(select(NewsPost).where(NewsPost.title == launch_title)):
+            db.add(NewsPost(
+                title=launch_title,
+                body=(
+                    "SMBU Clubs — a portal for Shenzhen MSU-BIT students and "
+                    "instructors to discover, join, and manage campus extra-curricular "
+                    "clubs. On the home page you can browse popular clubs with the "
+                    "highest number of participants, find activities that match your "
+                    "interests, and sign up for a spot in one click. News from the "
+                    "administration keeps you up to date with upcoming events and "
+                    "new club openings. Instructors and club administrators can "
+                    "create new clubs, manage memberships, and publish announcements."
+                ),
+                image_url=(
+                    "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image"
+                    "?prompt=Shenzhen%20MSU-BIT%20University%20campus%20building%20"
+                    "photograph%2C%20modern%20architecture%2C%20skyline%2C%20clear"
+                    "%20sky&image_size=landscape_16_9"
+                ),
+                i18n={
+                    "ru": {
+                        "title": "Запущен новый портал — smbuclubs",
+                        "body": (
+                            "SMBU Clubs — портал для студентов и преподавателей "
+                            "Смоленского-Московского университета в Шэньчжэне, где "
+                            "можно находить кружки и секции, записываться в них и "
+                            "управлять ими."
+                        ),
+                    },
+                    "zh": {
+                        "title": "新网站 smbuclubs 已上线",
+                        "body": (
+                            "SMBU Clubs 是深圳北理莫斯科大学的校园课外活动门户。"
+                            "学生可以发现和加入社团，教师和管理员可以创建和管理社团。"
+                        ),
+                    },
+                },
+                audience="public",
+                pinned=True,
+                published_at=utcnow(),
+            ))
+            db.commit()
+
+        # Second seeded admin news — guaranteed present alongside pinned launch
+        admin_title = "Registration for the spring semester is now open"
+        if not db.scalar(select(NewsPost).where(NewsPost.title == admin_title)):
+            db.add(NewsPost(
+                title=admin_title,
+                body=(
+                    "Spring semester club registration has opened. Students can "
+                    "now sign up for extra-curricular activities through the home "
+                    "page or the Find a Class section. Instructors — do not forget "
+                    "to confirm your club's schedule before the start of classes."
+                ),
+                i18n={
+                    "ru": {
+                        "title": "Открыта регистрация на весенний семестр",
+                        "body": (
+                            "Регистрация на кружки весеннего семестра открыта. "
+                            "Записаться можно на главной странице или в разделе "
+                            "«Найти занятие»."
+                        ),
+                    },
+                    "zh": {
+                        "title": "春季学期注册已开放",
+                        "body": "春季学期社团注册已开放。",
+                    },
+                },
+                audience="public",
+                pinned=False,
+                published_at=utcnow(),
+            ))
+            db.commit()
+    finally:
+        db.close()
 
 
 # ---------------------------------------------------------------------------
@@ -259,6 +349,11 @@ def render(request: Request, template_name: str, active: str, **context: object)
                 i18n.frontend_dictionary(locale), ensure_ascii=False
             ),
             "t": lambda key, **values: i18n.translate(locale, key, **values),
+            "localized": lambda value, i18n_dict, field, default=None: i18n.localize_value(
+                value, i18n_dict, locale, field
+            ) or default,
+            "site_emblem": "/static/images/og-preview.svg",
+            "site_news_placeholder": "/static/images/news-placeholder.svg",
             **context,
         },
     )
@@ -318,13 +413,56 @@ def home(request: Request) -> HTMLResponse:
     """Landing page built from the live catalogue, never from mock content."""
     published = ExtraClass.status == ClassStatus.PUBLISHED
     with SessionLocal() as db:
+        # First compute member counts for ALL published clubs so we can rank
+        published = ExtraClass.status == ClassStatus.PUBLISHED
+        all_ids = [
+            c.id
+            for c in db.scalars(select(ExtraClass).where(published)).all()
+        ]
+        counts_rows = db.execute(
+            select(ClassMembership.class_id, ClassMembership.role, func.count())
+            .where(ClassMembership.class_id.in_(all_ids))
+            .group_by(ClassMembership.class_id, ClassMembership.role)
+        ).all()
+        counts_map: dict[int, dict[str, int]] = {cid: {"member": 0, "visitor": 0} for cid in all_ids}
+        for cid, role, cnt in counts_rows:
+            key = "member" if role.value == "member" else "visitor"
+            counts_map[cid][key] = cnt
+
+        # Pick top 3 clubs with available spots, ranked by member_count desc
+        clubs_with_capacity = []
+        for cid in all_ids:
+            club = db.get(ExtraClass, cid)
+            if club is None:
+                continue
+            m_count = counts_map[cid]["member"]
+            # Has spots if no capacity limit OR member_count < capacity
+            has_spots = club.capacity is None or m_count < club.capacity
+            if has_spots:
+                clubs_with_capacity.append((m_count, club))
+        clubs_with_capacity.sort(key=lambda x: x[0], reverse=True)
+        clubs = [c for _, c in clubs_with_capacity[:3]]
+        # Eager-load meetings + annotate membership counts
+        db.execute(
+            select(ExtraClass).where(ExtraClass.id.in_([c.id for c in clubs]))
+        )  # ensure identity map
+        from sqlalchemy.orm import selectinload
         clubs = db.scalars(
             select(ExtraClass)
-            .where(published)
+            .where(ExtraClass.id.in_([c.id for c in clubs]))
             .options(selectinload(ExtraClass.meetings))
-            .order_by(ExtraClass.created_at.desc())
-            .limit(6)
         ).all()
+        creator_ids = {c.created_by_id for c in clubs if c.created_by_id is not None}
+        creators: dict[int, str] = {}
+        if creator_ids:
+            from app.models import User as _User
+            creators = {
+                u.id: u.full_name
+                for u in db.scalars(select(_User).where(_User.id.in_(creator_ids))).all()
+            }
+        for club in clubs:
+            club.created_by_name = creators.get(club.created_by_id) if club.created_by_id else None
+            club.member_count = counts_map.get(club.id, {}).get("member", 0)
         stats = {
             "clubs": db.scalar(
                 select(func.count()).select_from(ExtraClass).where(published)
@@ -365,6 +503,11 @@ def search_classes(request: Request) -> HTMLResponse:
 @app.get("/classes/{class_id}", response_class=HTMLResponse)
 def class_detail(request: Request, class_id: int) -> HTMLResponse:
     return render(request, "class_detail.html", active="search", class_id=class_id)
+
+
+@app.get("/news/{news_id}", response_class=HTMLResponse)
+def news_detail(request: Request, news_id: int) -> HTMLResponse:
+    return render(request, "news_detail.html", active="home", news_id=news_id)
 
 
 @app.get("/my-classes", response_class=HTMLResponse)

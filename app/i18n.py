@@ -35,6 +35,30 @@ def translate(locale: str, key: str, **values: object) -> str:
     return text.format(**values) if values else text
 
 
+def localize_value(
+    base_value: str | None,
+    i18n_dict: dict | None,
+    locale: str,
+    field: str,
+    default_locale: str = "en",
+) -> str | None:
+    """Return the locale-specific version of a dynamic field.
+
+    Looks up ``i18n_dict[locale][field]`` first, then falls back through
+    ``i18n_dict[default_locale][field]`` and finally to ``base_value``.
+    Returns None only when *all* sources are missing or blank.
+    """
+    if i18n_dict:
+        for candidate_locale in (locale, default_locale):
+            try:
+                candidate = i18n_dict.get(candidate_locale, {}).get(field)
+            except AttributeError:
+                candidate = None
+            if candidate and str(candidate).strip():
+                return str(candidate)
+    return base_value
+
+
 def dictionary(locale: str) -> dict[str, str]:
     """Whole translation map for a locale, English filling any missing key.
 

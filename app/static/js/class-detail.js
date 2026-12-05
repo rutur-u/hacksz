@@ -4,6 +4,7 @@ import {
   formatStatus,
   formatTime,
   getMe,
+  localizeItem,
   refreshMe,
   request,
   setBusy,
@@ -140,7 +141,7 @@ async function load() {
       <a class="btn btn-ghost" href="/classes">${escapeHtml(t("js.detail.back"))}</a>`;
     return;
   }
-  course = courseResult.value;
+  course = localizeItem(courseResult.value);
   session = sessionResult.status === "fulfilled" ? sessionResult.value : null;
   render();
 }

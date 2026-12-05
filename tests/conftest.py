@@ -96,9 +96,9 @@ def register(client: TestClient) -> Callable[..., dict[str, object]]:
 
 @pytest.fixture()
 def login(client: TestClient) -> Callable[[str, str], None]:
-    def _login(email: str, password: str) -> None:
+    def _login(identifier: str, password: str) -> None:
         response = client.post(
-            "/api/auth/login", json={"email": email, "password": password}
+            "/api/auth/login", json={"identifier": identifier, "password": password}
         )
         assert response.status_code == 200, response.text
 
