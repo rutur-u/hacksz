@@ -1,4 +1,4 @@
-import { WEEKDAYS, escapeHtml, formatTime, getMe, request, state, t } from "./api.js";
+import { WEEKDAYS, escapeHtml, formatStatus, formatTime, getMe, localizeList, request, state, t } from "./api.js";
 
 const mount = document.querySelector("#my-classes");
 const toggle = document.querySelector("#view-toggle");
@@ -90,7 +90,7 @@ function listView(classList) {
           <div class="list-row-title">
             <h3><a href="/classes/${course.id}">${escapeHtml(course.title)}</a></h3>
             ${course.viewer_role ? `<span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(course.viewer_role === "member" ? t("js.my.member") : t("js.my.visitor"))}</span>` : ""}
-            <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
+            <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(formatStatus(course.status))}</span>
           </div>
           <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}</p>
           <ul class="schedule-list">${meetings}</ul>
@@ -137,6 +137,7 @@ async function load() {
   }
   try {
     const data = await request("/api/classes/mine");
+    if (data.items) data.items = localizeList(data.items);
     render(data);
   } catch (error) {
     mount.innerHTML = state(error.message, "error");

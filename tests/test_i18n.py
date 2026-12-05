@@ -12,7 +12,7 @@ def test_english_is_the_fallback_language(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert '<html lang="en">' in response.text
-    assert "Every extra class on campus" in response.text
+    assert "Every club on campus" in response.text
     assert response.cookies.get("lang") is None
 
 
@@ -25,7 +25,7 @@ def test_russian_selection_persists_across_routes(client: TestClient) -> None:
 
     classes = client.get("/classes")
     assert '<html lang="ru">' in classes.text
-    assert "Мои занятия" in classes.text
+    assert "Найти клуб" in classes.text
 
     stub = client.get("/my-classes")
     assert '<html lang="ru">' in stub.text
@@ -36,7 +36,7 @@ def test_simplified_chinese_selection_persists_across_routes(client: TestClient)
     response = client.get("/?lang=zh")
     assert response.status_code == 200
     assert '<html lang="zh">' in response.text
-    assert "课程管理" in response.text
+    assert "俱乐部管理" in response.text
     assert response.cookies.get("lang") == "zh"
 
     register = client.get("/register")

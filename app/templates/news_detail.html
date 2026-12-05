@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}{{ t('news.title') }} &middot; {{ site_name }}{% endblock %}
+
+{% block content %}
+<section class="section news-detail" aria-labelledby="news-detail-title">
+  <a class="back-link" href="/">{{ icon("arrow-left") }} {{ t('news.back_home') }}</a>
+  <div id="news-detail-content" aria-live="polite">
+    <div class="state" role="status">{{ t('common.loading') }}</div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import { escapeHtml, request, state, t, timeAgo } from "/static/js/api.js";
+  const mount = document.querySelector("#news-detail-content");
+  const newsId = Number("{{ news_id }}");
+  const url = `/api/news/${newsId}`;
+
+  async function load() {
+    try {
+      const post = await request(url);
+      const locale = document.documentElement.lang || "en";
+      const localizedTitle = post.i18n?.[locale]?.title || post.title;
+      const localizedBody = post.i18n?.[locale]?.body || post.body;
+      const localeTitle = post.i18n?.ru?.title ? post.title : "";
+
+      let imageHtml = "";
+      const placeholderUrl = "{{ site_news_placeholder }}";
+      const imgSrc = post.image_url || placeholderUrl;
+      imageHtml = `<figure class="news-detail-figure">
+        <img src="${escapeHtml(imgSrc)}" alt="" loading="eager" decoding="async"
+             onerror="this.onerror=null;this.src='${placeholderUrl}'">
+        <figcaption class="muted">${escapeHtml(t('news.published_at'))}: ${escapeHtml(timeAgo(post.published_at))}</figcaption>
+      </figure>`;
+
+      mount.innerHTML = `
+        ${imageHtml}
+        <h1 id="news-detail-title">${escapeHtml(localizedTitle)}</h1>
+        <p class="news-detail-meta muted">
+          ${post.pinned ? `<span class="news-pinned">${escapeHtml(t('js.news.pinned'))}</span> ` : ""}
+          <time datetime="${escapeHtml(post.published_at)}">${escapeHtml(timeAgo(post.published_at))}</time>
+        </p>
+        <div class="news-detail-body">
+          ${localizedBody.replace(/\n/g, "<br>")}
+        </div>
+        ${post.class_id
+          ? `<p class="news-detail-link"><a href="/classes/${post.class_id}">${escapeHtml(t('news.open_club'))} →</a></p>`
+          : ""}
+      `;
+    } catch (error) {
+      if (error.status === 404) {
+        mount.innerHTML = `<div class="state state-empty">${escapeHtml(t('news.not_found'))}</div>`;
+      } else {
+        mount.innerHTML = state(error.message, "error");
+      }
+    }
+  }
+
+  load();
+</script>
+{% endblock %}

@@ -38,22 +38,16 @@
   {% if clubs %}
   <div class="club-grid">
     {% for club in clubs %}
-    <a class="club-card" href="/classes/{{ club.id }}" aria-label="{{ club.title }}">
-      <div class="club-card-head">
-        <h3>{{ club.title }}</h3>
-        {% if club.category %}<span class="club-badge">{{ club.category }}</span>{% endif %}
-      </div>
-      <ul class="club-details">
-        {% for meeting in club.meetings[:2] %}
-        <li>
-          <span class="club-meta-label">{{ t('weekday.' ~ meeting.weekday) }}</span>
-          <span>{{ meeting.start_time.strftime('%H:%M') }}&ndash;{{ meeting.end_time.strftime('%H:%M') }}{% if meeting.room %} &middot; {{ meeting.room }}{% endif %}</span>
-        </li>
+    <a class="club-card club-card-popular" href="/classes/{{ club.id }}" aria-label="{{ localized(club.title, club.i18n, 'title') }}">
+      <h3>{{ localized(club.title, club.i18n, 'title') }}</h3>
+      <p class="club-instructor">{{ club.teacher_name }}</p>
+      <p class="club-members">
+        {% if club.capacity %}
+          {{ club.member_count }}/{{ club.capacity }} {{ t('admin.classes.spots') }}
         {% else %}
-        <li><span class="club-meta-label">{{ t('home.clubs_no_meetings') }}</span></li>
-        {% endfor %}
-      </ul>
-      <p class="muted">{{ club.teacher_name }}</p>
+          {{ club.member_count }} {{ t('admin.classes.members') }}
+        {% endif %}
+      </p>
     </a>
     {% endfor %}
   </div>

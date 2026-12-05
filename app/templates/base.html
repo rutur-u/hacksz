@@ -64,6 +64,7 @@
            {% if item.key == "my_classes" %}data-user-link hidden{% endif %}
            {% if active == item.key %}aria-current="page"{% endif %}>{{ t(item.label) }}</a>
         {% endfor %}
+        <a href="/admin?tab=news" class="nav-link" data-admin-nav hidden>{{ t('nav.publish_news') }}</a>
       </nav>
 
       <div class="header-action">
@@ -83,7 +84,8 @@
           <span class="theme-icon theme-icon-moon">{{ icon("moon") }}</span>
           <span class="theme-icon theme-icon-sun">{{ icon("sun") }}</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="/register#login" data-guest-action>{{ t('auth.sign_up') }}</a>
+        <a class="btn btn-ghost btn-sm" href="/register#login" data-guest-action>{{ t('auth.sign_in') }}</a>
+        <a class="btn btn-primary btn-sm" href="/register" data-guest-action>{{ t('auth.sign_up') }}</a>
         <div class="header-user" data-user-action hidden>
           <a class="header-profile" href="/register#account" data-user-name>Account</a>
           <button class="btn btn-ghost btn-sm" type="button" data-logout>Sign out</button>

@@ -15,14 +15,31 @@
   <section class="panel" id="login" aria-labelledby="login-title">
     <p class="eyebrow">Returning student</p>
     <h2 id="login-title">Sign in</h2>
-    <form id="login-form" class="stack-form">
+    <form id="login-form" class="stack-form" novalidate>
       <div class="field">
-        <label for="login-email">University email</label>
-        <input id="login-email" name="email" type="email" autocomplete="email" required>
+        <label for="login-identifier">Email or username</label>
+        <input id="login-identifier" name="identifier" autocomplete="username"
+               minlength="2" maxlength="255" required>
       </div>
-      <div class="field">
+      <div class="field field-password">
         <label for="login-password">Password</label>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <input id="login-password" name="password" type="password"
+               autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
       </div>
       <button class="btn btn-primary" type="submit">Sign in</button>
     </form>
@@ -31,19 +48,61 @@
   <section class="panel" aria-labelledby="register-title">
     <p class="eyebrow">New here?</p>
     <h2 id="register-title">Create an account</h2>
-    <form id="register-form" class="stack-form">
+    <form id="register-form" class="stack-form" novalidate>
       <div class="field">
         <label for="register-name">Full name</label>
         <input id="register-name" name="full_name" autocomplete="name" minlength="2" maxlength="120" required>
       </div>
       <div class="field">
+        <label for="register-username">Username <span class="optional">Optional</span></label>
+        <input id="register-username" name="username" minlength="3" maxlength="60"
+               pattern="[A-Za-z0-9_][A-Za-z0-9_-]*" autocomplete="username">
+        <small>Letters, digits, underscore and hyphen. 3–60 characters.</small>
+      </div>
+      <div class="field">
         <label for="register-email">University email</label>
         <input id="register-email" name="email" type="email" autocomplete="email" required>
       </div>
-      <div class="field">
+      <div class="field field-password">
         <label for="register-password">Password</label>
-        <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <input id="register-password" name="password" type="password"
+               autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
         <small>At least 8 characters.</small>
+      </div>
+      <div class="field field-password">
+        <label for="register-confirm">Confirm password</label>
+        <input id="register-confirm" name="confirm_password" type="password"
+               autocomplete="new-password" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
       </div>
       <div class="form-grid">
         <div class="field">

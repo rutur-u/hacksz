@@ -63,6 +63,22 @@ class ClassCodeTaken(ServiceError):
         self.code = code
 
 
+class ClassCodeExhausted(ServiceError):
+    """All 9999 four-digit club codes are in use."""
+
+    def __init__(self) -> None:
+        super().__init__("All club codes are exhausted (max 9999). "
+                         "Delete unused clubs or ask the administrator.")
+
+
+class ClassCodeContention(ServiceError):
+    """Concurrent creation won the race — retry the request."""
+
+    def __init__(self) -> None:
+        super().__init__("A club with this code was created at the same time. "
+                         "Please try again.")
+
+
 class ClassNotFound(ServiceError):
     pass
 
@@ -148,8 +164,15 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise EmailAlreadyRegistered(email)
 
+    username = _clean(payload.username)
+    if username is not None:
+        if db.scalar(select(User.id).where(User.username == username.lower())) is not None:
+            raise ServiceError(f"Username already taken: {username}")
+        username = username.lower()
+
     user = User(
         email=email,
+        username=username,
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role=Role.STUDENT,
@@ -175,8 +198,29 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
     return user
 
 
-def authenticate(db: Session, email: str, password: str) -> User | None:
-    user = db.scalar(select(User).where(User.email == normalize_email(email)))
+def authenticate(db: Session, identifier: str, password: str) -> User | None:
+    from sqlalchemy import func as _func
+
+    identifier = identifier.strip()
+    normalized_email = normalize_email(identifier)
+    normalized_username = identifier.lower()
+    if "@" in identifier:
+        user = db.scalar(
+            select(User).where(_func.lower(User.email) == normalized_email)
+        )
+    else:
+        # Try username first, then exact-match email, then email prefix
+        # (user typed "1220250006" instead of full "1220250006@smbu.edu.cn").
+        user = db.scalar(select(User).where(User.username == normalized_username))
+        if user is None:
+            user = db.scalar(
+                select(User).where(_func.lower(User.email) == normalized_username)
+            )
+        if user is None:
+            prefix_match = normalized_username + "@%"
+            user = db.scalar(
+                select(User).where(_func.lower(User.email).like(prefix_match))
+            )
     if user is None or not verify_password(password, user.password_hash):
         return None
     if user.status != UserStatus.ACTIVE:
@@ -452,10 +496,33 @@ def remove_membership(db: Session, class_id: int, target_user_id: int, actor: Us
     db.commit()
 
 
+def _generate_next_class_code(db: Session) -> str:
+    """Return the smallest unused 4-digit zero-padded club code.
+
+    Gaps left by deletions are re-used. Codes above 9999 raise a clear error.
+    Racy concurrent creations are handled by the unique constraint on the
+    column — the caller retries on IntegrityError (see create_class).
+    """
+    existing = db.scalars(select(ExtraClass.code)).all()
+    used: set[int] = set()
+    for c in existing:
+        if c and c.isdigit():
+            try:
+                used.add(int(c))
+            except ValueError:
+                pass
+    # Smallest gap (including beyond max)
+    next_num = 1
+    while next_num <= 9999 and next_num in used:
+        next_num += 1
+    if next_num > 9999:
+        raise ClassCodeExhausted()
+    return f"{next_num:04d}"
+
+
 def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> ExtraClass:
-    code = payload.code.strip().upper()
-    if db.scalar(select(ExtraClass.id).where(ExtraClass.code == code)) is not None:
-        raise ClassCodeTaken(code)
+    # Server auto-generates the code. Any client-supplied value is ignored.
+    code = _generate_next_class_code(db)
 
     course = ExtraClass(
         code=code,
@@ -464,12 +531,36 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         i18n=_clean(payload.i18n) or None,
         category=_clean(payload.category),
         teacher_name=payload.teacher_name.strip(),
+        teacher_contact=_clean(payload.teacher_contact),
         capacity=payload.capacity,
+        location=_clean(payload.location),
+        age_min=payload.age_min,
+        age_max=payload.age_max,
         status=payload.status,
         created_by_id=actor.id,
     )
     db.add(course)
     db.flush()
+
+    # Seed weekly meetings from the schedule array.
+    from datetime import time as _time
+
+    for seed in payload.meetings:
+        end_time = seed.end_time or _time(
+            seed.start_time.hour + 1 if seed.start_time.hour < 23 else 23,
+            seed.start_time.minute,
+        )
+        if end_time <= seed.start_time:
+            end_time = _time(seed.start_time.hour, seed.start_time.minute + 50)
+        meeting = ClassMeeting(
+            course=course,
+            weekday=seed.weekday,
+            start_time=seed.start_time,
+            end_time=end_time,
+            room=_clean(seed.room) or None,
+        )
+        db.add(meeting)
+
     log_event(
         db,
         actor_id=actor.id,
@@ -479,6 +570,24 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         payload={"code": code},
     )
     db.commit()
+
+    # Auto-publish a news card announcing the new club.
+    try:
+        news = NewsPost(
+            title=f"Новый клуб: {course.title}",
+            body=f"Преподаватель: {course.teacher_name}",
+            excerpt=None,
+            class_id=course.id,
+            audience="public",
+            author_id=actor.id,
+            published_at=utcnow(),
+        )
+        db.add(news)
+        db.commit()
+    except Exception:
+        # Don't fail club creation if the news post can't be made.
+        db.rollback()
+
     db.refresh(course)
     return course
 
@@ -688,6 +797,7 @@ def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPo
         class_id=payload.class_id,
         audience=payload.audience,
         author_id=actor.id,
+        pinned=payload.pinned,
         published_at=utcnow(),
     )
     db.add(post)

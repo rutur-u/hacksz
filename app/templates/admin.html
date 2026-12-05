@@ -25,6 +25,7 @@
 
     <div class="tabs" role="tablist" aria-label="Administration sections">
       <button id="tab-classes" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-classes" data-tab="classes">{{ t('admin.tab.classes') }}</button>
+      <button id="tab-my-classes" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-my-classes" data-tab="my-classes">{{ t('admin.tab.my_classes') }}</button>
       <button id="tab-meetings" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-meetings" data-tab="meetings">{{ t('admin.tab.meetings') }}</button>
       <button id="tab-members" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-members" data-tab="members">{{ t('admin.tab.members') }}</button>
       <button id="tab-news" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-news" data-tab="news">{{ t('admin.tab.news') }}</button>
@@ -50,34 +51,76 @@
       <form id="class-form" class="panel stack-form inset-panel" data-superadmin hidden>
         <h3 id="class-form-title">{{ t('admin.classes.create') }}</h3>
         <input type="hidden" name="id">
+
         <div class="form-grid">
           <div class="field" id="class-code-field">
             <label for="admin-class-code">{{ t('admin.classes.code') }}</label>
-            <input id="admin-class-code" name="code" minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" required>
+            <input id="admin-class-code" name="code" maxlength="32" disabled>
+            <small class="form-hint">{{ t('admin.classes.code_auto') }}</small>
           </div>
           <div class="field">
-            <label for="admin-class-title">{{ t('admin.field.title') }}</label>
+            <label for="admin-class-title">{{ t('admin.field.title') }} <span class="required">*</span></label>
             <input id="admin-class-title" name="title" minlength="2" maxlength="160" required>
           </div>
         </div>
+
         <div class="form-grid form-grid-three">
           <div class="field">
-            <label for="admin-class-teacher">{{ t('admin.classes.teacher') }}</label>
+            <label for="admin-class-teacher">{{ t('admin.classes.teacher') }} <span class="required">*</span></label>
             <input id="admin-class-teacher" name="teacher_name" minlength="2" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label for="admin-class-teacher-contact">{{ t('admin.classes.teacher_contact') }} <span class="optional">{{ t('admin.optional') }}</span></label>
+            <input id="admin-class-teacher-contact" name="teacher_contact" maxlength="200" placeholder="Email, Telegram, phone…">
+          </div>
+          <div class="field">
+            <label for="admin-class-capacity">{{ t('admin.classes.capacity') }} <span class="optional">{{ t('admin.optional') }}</span></label>
+            <input id="admin-class-capacity" name="capacity" type="number" min="1" max="1000" placeholder="e.g. 30">
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-three">
+          <div class="field">
+            <label for="admin-class-location">{{ t('admin.classes.location') }} <span class="required">*</span></label>
+            <input id="admin-class-location" name="location" maxlength="200" required autocomplete="off" list="location-suggestions">
+            <datalist id="location-suggestions"></datalist>
           </div>
           <div class="field">
             <label for="admin-class-category">{{ t('admin.classes.category') }} <span class="optional">{{ t('admin.optional') }}</span></label>
             <input id="admin-class-category" name="category" maxlength="80">
           </div>
           <div class="field">
-            <label for="admin-class-capacity">{{ t('admin.classes.capacity') }} <span class="optional">{{ t('admin.optional') }}</span></label>
-            <input id="admin-class-capacity" name="capacity" type="number" min="1" max="1000">
+            <label for="admin-class-age">{{ t('admin.classes.age_range') }} <span class="optional">{{ t('admin.optional') }}</span></label>
+            <div class="age-range-row">
+              <input id="admin-class-age-min" name="age_min" type="number" min="0" max="100" placeholder="min">
+              <span class="age-sep">–</span>
+              <input id="admin-class-age-max" name="age_max" type="number" min="0" max="100" placeholder="max">
+            </div>
           </div>
         </div>
+
         <div class="field">
           <label for="admin-class-description">{{ t('admin.classes.description') }} <span class="optional">{{ t('admin.optional') }}</span></label>
           <textarea id="admin-class-description" name="description" rows="4" maxlength="4000"></textarea>
         </div>
+
+        <!-- Schedule builder: weekday checkboxes + time inputs per selected day -->
+        <div class="field" id="class-schedule-field">
+          <label>{{ t('admin.classes.schedule') }} <span class="required">*</span></label>
+          <p class="muted schedule-hint">Select one or more days. Each selected day needs a time.</p>
+          <div class="weekday-checkboxes" id="weekday-checkboxes">
+            <label><input type="checkbox" value="0" data-weekday> Mon</label>
+            <label><input type="checkbox" value="1" data-weekday> Tue</label>
+            <label><input type="checkbox" value="2" data-weekday> Wed</label>
+            <label><input type="checkbox" value="3" data-weekday> Thu</label>
+            <label><input type="checkbox" value="4" data-weekday> Fri</label>
+            <label><input type="checkbox" value="5" data-weekday> Sat</label>
+            <label><input type="checkbox" value="6" data-weekday> Sun</label>
+          </div>
+          <div id="schedule-time-inputs" class="schedule-time-inputs"></div>
+          <div id="schedule-conflict-warning" class="conflict-warning" hidden role="alert"></div>
+        </div>
+
         <div class="field field-short">
           <label for="admin-class-status">{{ t('admin.field.status') }}</label>
           <select id="admin-class-status" name="status">
@@ -86,12 +129,24 @@
             <option value="archived">{{ t('admin.status_option.archived') }}</option>
           </select>
         </div>
+
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">{{ t('admin.classes.save') }}</button>
           <button class="btn btn-ghost" id="cancel-class-edit" type="button">{{ t('admin.cancel') }}</button>
         </div>
       </form>
       <div id="admin-class-list" class="admin-list" aria-live="polite"></div>
+    </section>
+
+    <section id="panel-my-classes" class="admin-panel" role="tabpanel" aria-labelledby="tab-my-classes" data-panel="my-classes" hidden>
+      <div class="panel-heading">
+        <div>
+          <h2>{{ t('admin.my_classes.heading') }}</h2>
+          <p class="muted">{{ t('admin.my_classes.lead') }}</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="refresh-my-classes" type="button">{{ t('admin.refresh') }}</button>
+      </div>
+      <div id="my-classes-list" class="admin-list" aria-live="polite"></div>
     </section>
 
     <section id="panel-meetings" class="admin-panel" role="tabpanel" aria-labelledby="tab-meetings" data-panel="meetings" hidden>

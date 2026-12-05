@@ -4,6 +4,7 @@ import {
   formatStatus,
   formatTime,
   getMe,
+  localizeList,
   query,
   request,
   state,
@@ -58,10 +59,11 @@ function classCard(course) {
           ? meetings.map((meeting) => `<li>${escapeHtml(meetingText(meeting))}${meeting.audience === "members" ? ` · ${escapeHtml(t("common.members_only"))}` : ""}</li>`).join("")
           : `<li>${escapeHtml(t("js.classes.no_meetings"))}</li>`}
       </ul>
+      ${course.location ? `<p class="catalogue-location"><span class="catalogue-location-label">${escapeHtml(t("js.classes.location"))}</span> ${escapeHtml(course.location)}</p>` : ""}
       <div class="catalogue-card-foot">
         <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(formatStatus(course.status))}</span>
         <span class="muted">${course.capacity ? escapeHtml(tf("js.classes.capacity", { count: course.capacity })) : escapeHtml(t("js.classes.open_capacity"))}</span>
-        <a class="card-more" href="/classes/${course.id}">${escapeHtml(t("js.classes.view"))} <span aria-hidden="true">→</span></a>
+        <a class="card-more" href="/classes/${course.id}">${escapeHtml(t("js.classes.sign_up"))} <span aria-hidden="true">→</span></a>
       </div>
     </article>`;
 }
@@ -146,7 +148,7 @@ async function loadCatalogue(selectedCategory = "") {
   try {
     const data = await request("/api/classes?limit=100");
     if (sequence !== loadSequence) return;
-    catalogue = data.items;
+    catalogue = localizeList(data.items);
     populateCategories(selectedCategory);
     render();
   } catch (error) {

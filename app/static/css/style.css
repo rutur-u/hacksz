@@ -355,7 +355,8 @@ html[data-theme="dark"] .btn-danger {
   background: var(--surface);
 }
 
-html[data-theme="dark"] .club-details li {
+html[data-theme="dark"] .club-details li,
+html[data-theme="dark"] .club-teacher-line {
   color: var(--ink-soft);
 }
 
@@ -666,54 +667,179 @@ html[data-theme="dark"] .state-empty {
 /* ---------- News ---------- */
 
 .news-list {
-  border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.news-card {
+  display: flex;
+  flex-direction: column;
   border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.news-item {
-  display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
-  gap: 22px;
-  padding: 22px 24px;
-  border-bottom: 1px solid var(--line);
+.news-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 15, 25, 0.12);
 }
 
-.news-item:last-child {
-  border-bottom: 0;
+.news-card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.news-date {
-  align-self: start;
+.news-card-cover {
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface-2) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  color: var(--ink-soft);
+  overflow: hidden;
+}
+
+.news-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* When the cover holds the news placeholder instead of a real photo,
+   switch to contain so it is not stretched and sits on a neutral background. */
+.news-card-cover img[src$="/og-preview.svg"],
+.news-card-cover img[src$="/news-placeholder.svg"],
+.news-card-cover img[src$="/smbu-favicon.ico"] {
+  object-fit: contain;
+  background: var(--surface-2);
+  padding: 0;
+  filter: none;
+}
+
+/* Full-width news-detail hero also shows placeholder with contain so the
+   panda + smbuclubs proportions look right on every screen size. */
+.news-detail-figure img[src$="/og-preview.svg"],
+.news-detail-figure img[src$="/news-placeholder.svg"] {
+  object-fit: contain;
+  background: var(--surface-2);
+}
+
+.news-detail-figure img {
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+.news-detail-figure img[src$="/og-preview.svg"],
+.news-detail-figure img[src$="/smbu-favicon.ico"] {
+  object-fit: contain;
+  background: var(--surface-2);
+  padding: 12%;
+  max-height: 320px;
+  filter: opacity(0.85);
+}
+
+.news-card-body {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 8px 0 9px;
-  border-radius: 12px;
-  background: #f8eff2;
+  gap: 6px;
+  padding: 14px 16px 16px;
 }
 
-.news-day {
-  font-size: 20px;
+.news-card-body h3 {
+  margin: 0;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.news-month {
-  font-size: 11px;
-  font-weight: 600;
+.news-pinned {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #fff;
+  background: var(--accent);
+  border-radius: 8px;
 }
 
-.news-body h3 {
-  margin: 7px 0 5px;
-  font-size: 16.5px;
-  letter-spacing: -0.012em;
+/* ---------- News detail page ---------- */
+
+.news-detail {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 24px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.back-link:hover { text-decoration: underline; }
+
+.news-detail h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.news-detail-figure {
+  margin: 0 0 28px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.news-detail-figure img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.news-detail-figure figcaption {
+  padding: 8px 14px;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.news-detail-meta {
+  margin: 0 0 28px;
+  font-size: 13px;
+}
+
+.news-detail-body {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.news-detail-link {
+  margin-top: 28px;
+  font-weight: 600;
 }
 
 .news-body p {
@@ -1164,7 +1290,7 @@ html[data-theme="dark"] .state-empty {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .club-card h3 {
@@ -1212,7 +1338,7 @@ html[data-theme="dark"] .state-empty {
 
 .club-details {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1229,6 +1355,119 @@ html[data-theme="dark"] .state-empty {
 .club-meta-label {
   flex: none;
   color: #6b7280;
+}
+
+/* — Framed chip row for time + location (replaces old details list) — */
+
+.club-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f6f7fb;
+  border: 1px solid #eef0f6;
+}
+
+.club-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 1.3;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e5e7ef;
+  color: #1f2937;
+}
+
+.club-chip-weekday {
+  font-weight: 600;
+  color: #475569;
+  text-transform: capitalize;
+}
+
+.club-chip-time {
+  font-variant-numeric: tabular-nums;
+  color: #111827;
+  font-weight: 500;
+}
+
+.club-chip-location {
+  font-style: normal;
+  color: #4b5563;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .club-chips {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .club-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .club-chip-weekday {
+  color: var(--ink-soft);
+}
+
+html[data-theme="dark"] .club-chip-time {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .club-chip-location {
+  color: var(--ink-soft);
+}
+
+.club-teacher-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.club-card-popular {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+}
+
+.club-card-popular h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.3;
+}
+
+.club-card-popular .club-instructor {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.club-card-popular .club-members {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.club-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
 }
 
 .portal-section {
@@ -1462,8 +1701,218 @@ textarea:disabled {
   font-weight: 400;
 }
 
+.field .required {
+  color: #d64545;
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+/* ---- Schedule builder (weekday checkboxes + time inputs) ---- */
+
+.schedule-hint {
+  margin: -2px 0 8px;
+}
+
+.weekday-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.weekday-checkboxes label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  background: var(--card-bg);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.weekday-checkboxes label:hover {
+  border-color: var(--accent);
+}
+
+.weekday-checkboxes input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.schedule-time-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.schedule-day-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+
+.schedule-day-row .day-label {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 36px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.schedule-day-row input[type="time"] {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.conflict-warning {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: rgba(214, 69, 69, 0.08);
+  color: #d64545;
+  border: 1px solid rgba(214, 69, 69, 0.25);
+}
+
+html[data-theme="dark"] .conflict-warning {
+  background: rgba(214, 69, 69, 0.15);
+}
+
+/* ---- Age range row ---- */
+
+.age-range-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.age-range-row input {
+  width: 80px;
+  text-align: center;
+}
+
+.age-sep {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---- Creator pill on class cards ---- */
+
+.creator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 10px;
+  background: rgba(107, 114, 128, 0.1);
+  color: #4b5563;
+  letter-spacing: 0;
+}
+
+html[data-theme="dark"] .creator-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-soft);
+}
+
+/* ---- Capacity counter ---- */
+
+.capacity-counter {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.capacity-counter.is_full {
+  color: #d64545;
+}
+
+.capacity-counter.is_low {
+  color: #e0a030;
+}
+
 .field-short {
   max-width: 280px;
+}
+
+/* Password field with show/hide toggle */
+.field-password {
+  position: relative;
+}
+
+.field-password input {
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: calc(100% - 31px);
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  color: var(--ink-soft);
+  background: rgba(0, 0, 0, 0.05);
+  outline: none;
+}
+
+html[data-theme="dark"] .password-toggle:hover,
+html[data-theme="dark"] .password-toggle:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+}
+
+.password-toggle[aria-pressed="true"] .icon-eye-open,
+.password-toggle[aria-pressed="false"] .icon-eye-closed {
+  display: inline-block;
+}
+
+.password-toggle[aria-pressed="true"] .icon-eye-closed,
+.password-toggle[aria-pressed="false"] .icon-eye-open {
+  display: none;
+}
+
+/* Field-level inline validation errors */
+.field.has-error input,
+.field.has-error select,
+.field.has-error textarea {
+  border-color: #d64545;
+  box-shadow: 0 0 0 3px rgba(214, 69, 69, 0.12);
+}
+
+.field-error {
+  color: #d64545;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .form-actions,
@@ -1608,9 +2057,34 @@ textarea:disabled {
 }
 
 .catalogue-teacher {
-  margin: 10px 0;
+  margin: 6px 0;
   color: var(--ink-soft);
   font-size: 14px;
+}
+
+.catalogue-location {
+  margin: 0 0 14px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  background: #f6f7fb;
+  border: 1px solid #eef0f6;
+  border-radius: 8px;
+}
+
+.catalogue-location-label {
+  font-weight: 600;
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+html[data-theme="dark"] .catalogue-location {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .catalogue-location-label {
+  color: var(--ink);
 }
 
 .catalogue-description {
@@ -2230,3 +2704,75 @@ textarea:disabled {
 .image-url-row input {
   flex: 1 1 auto;
 }
+
+/* ---------- Modal confirm ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 15, 20, 0.45);
+  backdrop-filter: blur(4px);
+  animation: modal-fade-in 0.15s ease-out;
+}
+
+.modal-card {
+  max-width: 420px;
+  width: calc(100% - 32px);
+  padding: 26px 24px 22px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(15, 15, 25, 0.22), var(--shadow-sm);
+  text-align: left;
+  animation: modal-pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1.2);
+}
+
+.modal-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.modal-message {
+  margin: 0 0 18px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.modal-actions .btn {
+  min-width: 90px;
+}
+
+@keyframes modal-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes modal-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-card {
+    animation: none;
+  }
+}
+
+/* ---------- Home news: slim club-announcement cards ---------- */
+
+/* (old news-club-announcement CSS removed — superseded by .news-card grid above) */

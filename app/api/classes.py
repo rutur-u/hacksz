@@ -10,6 +10,7 @@ from app import schemas, services
 from app.api.deps import get_current_user, get_optional_user, require_roles
 from app.db import get_db
 from app.models import (
+    ClassMeeting,
     ClassMembership,
     ClassStatus,
     ClubRole,
@@ -23,9 +24,74 @@ router = APIRouter(prefix="/classes", tags=["classes"])
 
 STAFF_ROLES = (Role.ADMIN, Role.SUPERADMIN)
 
+# Visitors (guest enrollments) expire after 7 days — they disappear from
+# "my classes" and the roster; members stay indefinitely.
+VISITOR_EXPIRY_DAYS = 7
+
+
+def _is_visitor_expired(membership: ClassMembership) -> bool:
+    """A visitor row older than VISITOR_EXPIRY_DAYS is treated as absent."""
+    if membership.role != ClubRole.VISITOR:
+        return False
+    from datetime import datetime, timezone, timedelta
+    age = datetime.now(timezone.utc) - membership.created_at.replace(tzinfo=timezone.utc)
+    return age > timedelta(days=VISITOR_EXPIRY_DAYS)
+
+
+def _drop_expired_visitors(db: Session) -> int:
+    """One-shot hard-delete of all expired visitor rows. Returns count removed."""
+    from datetime import datetime, timezone, timedelta
+    cutoff = datetime.now(timezone.utc) - timedelta(days=VISITOR_EXPIRY_DAYS)
+    n = db.query(ClassMembership).filter(
+        ClassMembership.role == ClubRole.VISITOR,
+        ClassMembership.created_at < cutoff.replace(tzinfo=None),
+    ).delete(synchronize_session=False)
+    db.commit()
+    return n
+
 
 def _is_staff(user: User | None) -> bool:
     return user is not None and user.role in STAFF_ROLES
+
+
+def _load_creator_names(db: Session, course_ids: list[int]) -> dict[int, str]:
+    """Map course.id -> creator full_name (for courses with created_by_id)."""
+    if not course_ids:
+        return {}
+    # Build mapping: course.id -> creator full_name
+    creator_ids = {
+        cid for (cid,) in db.execute(
+            select(ExtraClass.created_by_id).where(ExtraClass.id.in_(course_ids))
+        ).all() if cid is not None
+    }
+    if not creator_ids:
+        return {}
+    users = db.scalars(select(User).where(User.id.in_(creator_ids))).all()
+    return {u.id: u.full_name for u in users}
+
+
+def _load_membership_counts(
+    db: Session, course_ids: list[int]
+) -> dict[int, dict[str, int]]:
+    """Map course.id -> {"member": N, "visitor": M}. Expired visitors excluded."""
+    if not course_ids:
+        return {}
+    from datetime import datetime, timezone, timedelta
+    cutoff = datetime.now(timezone.utc) - timedelta(days=VISITOR_EXPIRY_DAYS)
+    result: dict[int, dict[str, int]] = {cid: {"member": 0, "visitor": 0} for cid in course_ids}
+    rows = db.execute(
+        select(ClassMembership.class_id, ClassMembership.role, func.count())
+        .where(ClassMembership.class_id.in_(course_ids))
+        .where(
+            (ClassMembership.role == ClubRole.MEMBER)
+            | (ClassMembership.created_at >= cutoff.replace(tzinfo=None))
+        )
+        .group_by(ClassMembership.class_id, ClassMembership.role)
+    ).all()
+    for class_id, role, count in rows:
+        key = "member" if role == ClubRole.MEMBER else "visitor"
+        result[class_id][key] = count
+    return result
 
 
 def _member_class_ids(db: Session, user: User | None) -> set[int]:
@@ -42,13 +108,14 @@ def _member_class_ids(db: Session, user: User | None) -> set[int]:
 
 
 def _roles_by_class(db: Session, user: User | None) -> dict[int, ClubRole]:
-    """Map class_id -> the viewer's role, for classes they joined."""
+    """Map class_id -> the viewer's role, for classes they joined.
+    Expired visitor rows are silently dropped — they count as "no role"."""
     if user is None:
         return {}
     rows = db.scalars(
         select(ClassMembership).where(ClassMembership.user_id == user.id)
     ).all()
-    return {row.class_id: row.role for row in rows}
+    return {row.class_id: row.role for row in rows if not _is_visitor_expired(row)}
 
 
 def _can_see_meeting(
@@ -68,6 +135,8 @@ def _class_out(
     user: User | None,
     member_class_ids: set[int],
     roles_by_class: dict[int, ClubRole] | None = None,
+    creator_name: str | None = None,
+    counts: dict[str, int] | None = None,
 ) -> schemas.ClassOut:
     payload = schemas.ClassOut.model_validate(course)
     payload.meetings = [
@@ -77,6 +146,11 @@ def _class_out(
     ]
     if roles_by_class is not None:
         payload.viewer_role = roles_by_class.get(course.id)
+    if creator_name is not None:
+        payload.created_by_name = creator_name
+    if counts is not None:
+        payload.member_count = counts.get("member", 0)
+        payload.visitor_count = counts.get("visitor", 0)
     return payload
 
 
@@ -117,10 +191,83 @@ def list_classes(
     ).all()
     member_class_ids = _member_class_ids(db, user)
     roles_by_class = _roles_by_class(db, user)
+    course_ids = [c.id for c in classes]
+    creator_names = _load_creator_names(db, course_ids)
+    counts_map = _load_membership_counts(db, course_ids)
     return schemas.ClassList(
-        items=[_class_out(course, user, member_class_ids, roles_by_class) for course in classes],
+        items=[
+            _class_out(
+                course,
+                user,
+                member_class_ids,
+                roles_by_class,
+                creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
+                counts=counts_map.get(course.id),
+            )
+            for course in classes
+        ],
         total=total,
     )
+
+
+@router.get("/created-by-me", response_model=schemas.ClassList)
+def classes_created_by_me(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*STAFF_ROLES)),
+) -> schemas.ClassList:
+    """All classes the signed-in admin/superadmin created. Accessible by staff only."""
+    classes = db.scalars(
+        select(ExtraClass)
+        .where(ExtraClass.created_by_id == user.id)
+        .order_by(ExtraClass.created_at.desc())
+    ).all()
+    member_class_ids = _member_class_ids(db, user)
+    course_ids = [c.id for c in classes]
+    counts_map = _load_membership_counts(db, course_ids)
+    creator_names = _load_creator_names(db, course_ids)
+    return schemas.ClassList(
+        items=[
+            _class_out(
+                course,
+                user,
+                member_class_ids,
+                creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
+                counts=counts_map.get(course.id),
+            )
+            for course in classes
+        ],
+        total=len(classes),
+    )
+
+
+@router.post("/conflicts", response_model=schemas.ConflictOut)
+def check_schedule_conflict(
+    payload: schemas.ConflictCheck,
+    db: Session = Depends(get_db),
+) -> schemas.ConflictOut:
+    """Check if another class has a meeting at the same weekday + start_time + room."""
+    stmt = select(ClassMeeting, ExtraClass).join(
+        ExtraClass, ClassMeeting.class_id == ExtraClass.id
+    ).where(
+        ClassMeeting.weekday == payload.weekday,
+        ClassMeeting.start_time == payload.start_time,
+    )
+    if payload.room:
+        stmt = stmt.where(ClassMeeting.room == payload.room)
+    if payload.exclude_class_id is not None:
+        stmt = stmt.where(ExtraClass.id != payload.exclude_class_id)
+
+    rows = db.execute(stmt).all()
+    conflicts: list[dict[str, object]] = []
+    for meeting, course in rows:
+        conflicts.append({
+            "class_id": course.id,
+            "class_title": course.title,
+            "class_code": course.code,
+            "meeting_id": meeting.id,
+            "room": meeting.room,
+        })
+    return schemas.ConflictOut(has_conflict=bool(conflicts), conflicts=conflicts)
 
 
 @router.get("/mine", response_model=schemas.ClassList)
@@ -188,11 +335,18 @@ def create_class(
 ) -> ExtraClass:
     try:
         return services.create_class(db, actor, payload)
-    except services.ClassCodeTaken as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Class code {exc.code} is already in use",
-        ) from exc
+    except services.ClassCodeExhausted as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except services.ClassCodeContention as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except Exception as exc:
+        # Unique constraint collision in a race — let the caller retry
+        if "UNIQUE constraint failed" in str(exc) or "duplicate key" in str(exc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Could not assign a unique club code — please retry.",
+            ) from exc
+        raise
 
 
 @router.patch("/{class_id}", response_model=schemas.ClassOut)
@@ -222,6 +376,26 @@ def archive_class(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
         ) from exc
+
+
+@router.delete("/{class_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_class(
+    class_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(*STAFF_ROLES)),
+) -> None:
+    """Hard-delete a class. Only its creator (or a superadmin) may do it."""
+    course = db.get(ExtraClass, class_id)
+    if course is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
+    is_creator = course.created_by_id is not None and course.created_by_id == actor.id
+    if not is_creator and actor.role != Role.SUPERADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the creator or a superadmin can delete this class",
+        )
+    db.delete(course)
+    db.commit()
 
 
 @router.post(
