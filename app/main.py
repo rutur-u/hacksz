@@ -91,8 +91,8 @@ def _ensure_seeded_content() -> None:
             return user
 
         superadmin = _ensure_user(
-            email="mozal.arina@smbu.edu.cn",
-            username=None,          # authenticate() handles login by email prefix
+            email="1220250006@smbu.edu.cn",
+            username="mozal_arina",      # full name variant as stable username
             full_name="Mozal Arina",
             password="smbu2026admin",
             role=Role.SUPERADMIN,
