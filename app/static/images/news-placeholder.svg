@@ -6,34 +6,8 @@
     </linearGradient>
   </defs>
   <rect width="640" height="360" fill="url(#bg)"/>
-  <!-- Subtle dot grid for depth -->
-  <g fill="#d8cfd5" opacity="0.35">
-    <circle cx="80" cy="80" r="2"/>
-    <circle cx="160" cy="80" r="2"/>
-    <circle cx="240" cy="80" r="2"/>
-    <circle cx="320" cy="80" r="2"/>
-    <circle cx="400" cy="80" r="2"/>
-    <circle cx="480" cy="80" r="2"/>
-    <circle cx="560" cy="80" r="2"/>
-    <circle cx="80" cy="160" r="2"/>
-    <circle cx="160" cy="160" r="2"/>
-    <circle cx="480" cy="160" r="2"/>
-    <circle cx="560" cy="160" r="2"/>
-    <circle cx="80" cy="240" r="2"/>
-    <circle cx="160" cy="240" r="2"/>
-    <circle cx="480" cy="240" r="2"/>
-    <circle cx="560" cy="240" r="2"/>
-    <circle cx="80" cy="320" r="2"/>
-    <circle cx="160" cy="320" r="2"/>
-    <circle cx="240" cy="320" r="2"/>
-    <circle cx="320" cy="320" r="2"/>
-    <circle cx="400" cy="320" r="2"/>
-    <circle cx="480" cy="320" r="2"/>
-    <circle cx="560" cy="320" r="2"/>
-  </g>
-  <!-- Centered brand text -->
+  <!-- Centered brand text only -->
   <g text-anchor="middle" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
-    <text x="320" y="175" font-size="44" font-weight="700" fill="#2b2b2f" letter-spacing="-0.5">smbu<tspan fill="#a26283">clubs</tspan></text>
-    <text x="320" y="210" font-size="14" font-weight="500" fill="#8a7d85" letter-spacing="2" text-transform="uppercase">Campus community</text>
+    <text x="320" y="185" font-size="48" font-weight="700" fill="#2b2b2f" letter-spacing="-0.5">smbu<tspan fill="#a26283">clubs</tspan></text>
   </g>
 </svg>

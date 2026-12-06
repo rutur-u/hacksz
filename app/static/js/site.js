@@ -83,7 +83,7 @@ logoutButton?.addEventListener("click", async () => {
     cancelLabel: t("js.modal.cancel"),
   });
   if (!ok) return;
-  setBusy(logoutButton, true, "Signing out…");
+  setBusy(logoutButton, true, t("js.auth.signing_out"));
   try {
     await request("/api/auth/logout", { method: "POST" });
     await refreshMe();
