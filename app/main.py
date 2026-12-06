@@ -59,17 +59,101 @@ app.include_router(api_router)
 
 
 # ---------------------------------------------------------------------------
-# Startup: ensure pinned launch news exists
+# Startup: ensure demo users, sample clubs and pinned launch news exist
 # ---------------------------------------------------------------------------
 @app.on_event("startup")
 def _ensure_seeded_content() -> None:
     from app.db import SessionLocal
-    from app.models import NewsPost
+    from app.models import (
+        ClassStatus, ExtraClass, NewsPost, Role, User, UserStatus,
+    )
+    from app.security import hash_password
     from app.services import utcnow
 
     db = SessionLocal()
     try:
-        # Pinned launch news — guaranteed first (pinned=True)
+        # -- 1. Seed demo users (idempotent) ---------------------------------
+        def _ensure_user(
+            *, email: str, username: str | None, full_name: str,
+            password: str, role: Role,
+        ) -> User:
+            existing = db.scalar(select(User).where(User.email == email))
+            if existing is not None:
+                return existing
+            user = User(
+                email=email, username=username, full_name=full_name,
+                password_hash=hash_password(password), role=role,
+                status=UserStatus.ACTIVE,
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            return user
+
+        superadmin = _ensure_user(
+            email="mozal.arina@smbu.edu.cn",
+            username=None,          # authenticate() handles login by email prefix
+            full_name="Mozal Arina",
+            password="smbu2026admin",
+            role=Role.SUPERADMIN,
+        )
+        _ensure_user(
+            email="ivan.student@smbu.edu.cn",
+            username="ivan_student",
+            full_name="Ivan Student",
+            password="student1234",
+            role=Role.STUDENT,
+        )
+
+        # -- 2. Seed sample clubs (idempotent, 0001, 0002, ... auto codes) ---
+        def _ensure_club(*, code: str, title: str, category: str,
+                         teacher: str, location: str, description: str,
+                         i18n: dict) -> None:
+            if db.scalar(select(ExtraClass).where(ExtraClass.code == code)):
+                return
+            db.add(ExtraClass(
+                code=code, title=title, description=description,
+                category=category, teacher_name=teacher, capacity=30,
+                location=location, status=ClassStatus.PUBLISHED,
+                created_by_id=superadmin.id, i18n=i18n,
+            ))
+            db.commit()
+
+        _ensure_club(
+            code="0001",
+            title="Volleyball", category="Sports",
+            teacher="Coach Anna Sergeevna",
+            location="Gym A, Building 2",
+            description="Weekly volleyball practice. Beginners welcome.",
+            i18n={
+                "ru": {"title": "Волейбол", "description": "Еженедельные тренировки."},
+                "zh": {"title": "排球", "description": "每周训练，欢迎初学者。"},
+            },
+        )
+        _ensure_club(
+            code="0002",
+            title="Debate Club", category="Academic",
+            teacher="Dr. Viktor Petrov",
+            location="Auditorium B, Main Building",
+            description="Public speaking, argumentation and logic skills.",
+            i18n={
+                "ru": {"title": "Клуб дебатов", "description": "Ораторское искусство."},
+                "zh": {"title": "辩论社", "description": "演讲与逻辑训练。"},
+            },
+        )
+        _ensure_club(
+            code="0003",
+            title="Robotics", category="Engineering",
+            teacher="Engineer Dmitri Kozlov",
+            location="Lab 315, Engineering Wing",
+            description="Build robots with Arduino and Raspberry Pi.",
+            i18n={
+                "ru": {"title": "Робототехника", "description": "Сборка роботов."},
+                "zh": {"title": "机器人", "description": "Arduino 实战。"},
+            },
+        )
+
+        # -- 3. Seed pinned launch news ---------------------------------------
         launch_title = "A new website has launched — smbuclubs"
         if not db.scalar(select(NewsPost).where(NewsPost.title == launch_title)):
             db.add(NewsPost(
@@ -78,7 +162,7 @@ def _ensure_seeded_content() -> None:
                     "SMBU Clubs — a portal for Shenzhen MSU-BIT students and "
                     "instructors to discover, join, and manage campus extra-curricular "
                     "clubs. On the home page you can browse popular clubs with the "
-                    "highest number of participants, find activities that match your "
+                    "highest number of participants, find clubs that match your "
                     "interests, and sign up for a spot in one click. News from the "
                     "administration keeps you up to date with upcoming events and "
                     "new club openings. Instructors and club administrators can "
@@ -96,7 +180,7 @@ def _ensure_seeded_content() -> None:
                         "body": (
                             "SMBU Clubs — портал для студентов и преподавателей "
                             "Смоленского-Московского университета в Шэньчжэне, где "
-                            "можно находить кружки и секции, записываться в них и "
+                            "можно находить клубы и секции, записываться в них и "
                             "управлять ими."
                         ),
                     },
@@ -122,16 +206,16 @@ def _ensure_seeded_content() -> None:
                 body=(
                     "Spring semester club registration has opened. Students can "
                     "now sign up for extra-curricular activities through the home "
-                    "page or the Find a Class section. Instructors — do not forget "
+                    "page or the Find a Club section. Instructors — do not forget "
                     "to confirm your club's schedule before the start of classes."
                 ),
                 i18n={
                     "ru": {
                         "title": "Открыта регистрация на весенний семестр",
                         "body": (
-                            "Регистрация на кружки весеннего семестра открыта. "
+                            "Регистрация на клубы весеннего семестра открыта. "
                             "Записаться можно на главной странице или в разделе "
-                            "«Найти занятие»."
+                            "«Найти клуб»."
                         ),
                     },
                     "zh": {
