@@ -19,6 +19,7 @@
   "nav.admin": "Admin",
   "auth.sign_in": "Log in",
   "auth.sign_up": "Sign up",
+  "auth.sign_out": "Sign out",
   "language.label": "Language",
   "language.switch.en": "Switch to English",
   "language.switch.ru": "Switch to Russian",

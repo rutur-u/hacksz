@@ -1,24 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="smbuclubs">
-  <!-- Background — soft neutral gradient matches the site's news-card cover style -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fbf5fa"/>
-      <stop offset="1" stop-color="#e4d6e0"/>
+      <stop offset="0" stop-color="#f5f2f4"/>
+      <stop offset="1" stop-color="#e8e2e6"/>
     </linearGradient>
   </defs>
   <rect width="640" height="360" fill="url(#bg)"/>
-  <!-- Panda (reused from og-preview.svg — proportionally scaled for 16:9) -->
-  <g transform="translate(210, 100) scale(0.9)">
-    <circle cx="50" cy="50" r="55" fill="#fbf5fa" stroke="#d4b6c4" stroke-width="3"/>
-    <circle cx="85" cy="35" r="16" fill="#2b2b2f"/>
-    <circle cx="15" cy="35" r="16" fill="#2b2b2f"/>
-    <ellipse cx="50" cy="80" rx="28" ry="22" fill="#2b2b2f"/>
-    <circle cx="40" cy="48" r="4" fill="#2b2b2f"/>
-    <circle cx="60" cy="48" r="4" fill="#2b2b2f"/>
-    <ellipse cx="50" cy="59" rx="6" ry="4" fill="#2b2b2f"/>
+  <!-- Centered brand text only -->
+  <g text-anchor="middle" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="320" y="185" font-size="48" font-weight="700" fill="#2b2b2f" letter-spacing="-0.5">smbu<tspan fill="#a26283">clubs</tspan></text>
   </g>
-  <!-- "smbuclubs" text — matches logo colors (#2b2b2f dark + #a26283 accent) -->
-  <text x="400" y="215" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#2b2b2f">smbu<tspan fill="#a26283">clubs</tspan></text>
-  <!-- Tagline band (subtle) -->
-  <line x1="290" y1="240" x2="510" y2="240" stroke="#b88a9c" stroke-width="2" stroke-linecap="round"/>
 </svg>

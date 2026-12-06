@@ -19,6 +19,7 @@
   "nav.admin": "俱乐部管理",
   "auth.sign_in": "登录",
   "auth.sign_up": "注册",
+  "auth.sign_out": "退出登录",
   "language.label": "语言",
   "language.switch.en": "切换为英语",
   "language.switch.ru": "切换为俄语",
