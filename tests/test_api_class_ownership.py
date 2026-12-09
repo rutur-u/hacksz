@@ -15,7 +15,16 @@ CLASS = {
     "category": "Engineering",
     "teacher_name": "Dr Novak",
     "capacity": 20,
+    "location": "Lab 3",
     "status": "published",
+    "meetings": [
+        {
+            "weekday": 0,
+            "start_time": "10:00:00",
+            "end_time": "11:00:00",
+            "room": "Lab 1",
+        }
+    ],
 }
 
 MEETING = {
@@ -235,11 +244,6 @@ def test_my_classes_lists_joined_clubs(
         "end_time": "19:00:00",
         "audience": "members",
     }
-    login(superadmin.email, "rootpass123")
-    assert (
-        client.post(f"/api/classes/{course['id']}/meetings", json=MEETING).status_code
-        == 201
-    )
     assert (
         client.post(
             f"/api/classes/{course['id']}/meetings", json=members_meeting

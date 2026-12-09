@@ -20,6 +20,8 @@ const feedback = document.querySelector("#auth-feedback");
 const loginForm = document.querySelector("#login-form");
 const registerForm = document.querySelector("#register-form");
 const applicationForm = document.querySelector("#application-form");
+const applicationNotice = document.querySelector("#application-notice");
+const adminCta = document.querySelector("#admin-cta");
 
 // ---------------------------------------------------------------------------
 // Password show/hide toggle (every field with [data-password-toggle])
@@ -132,11 +134,13 @@ function renderSession(session) {
   forms.hidden = Boolean(user);
   account.hidden = !user;
   applicationPanel.hidden = user?.role !== "student";
+  adminCta.hidden = user?.role !== "student";
   if (user) {
     renderAccount(session);
-    if (user.role === "student") loadApplications();
+    if (user.role === "student") loadApplicationState();
   } else {
     applicationHistory.innerHTML = "";
+    applicationNotice.hidden = true;
   }
 }
 
@@ -144,26 +148,21 @@ function renderSession(session) {
 // Applications
 // ---------------------------------------------------------------------------
 
-async function loadApplications() {
-  applicationHistory.innerHTML = state(t("js.auth.loading_apps"));
+async function loadApplicationState() {
+  applicationHistory.hidden = true;
+  applicationHistory.innerHTML = "";
+  applicationForm.hidden = false;
+  applicationNotice.hidden = true;
   try {
     const data = await request("/api/admin-applications/me");
-    applicationHistory.innerHTML = data.items.length
-      ? data.items.map((item) => `
-        <article class="list-row">
-          <div class="list-row-main">
-            <div class="list-row-title">
-              <h4>${escapeHtml(item.requested_position)}</h4>
-              <span class="pill pill-${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
-            </div>
-            <p>${escapeHtml(item.motivation)}</p>
-            <p class="muted">${escapeHtml(tf("js.auth.submitted", { date: formatDate(item.created_at) }))}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</p>
-            ${item.decision_note ? `<p><strong>${escapeHtml(t("js.auth.decision_note"))}</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
-          </div>
-        </article>`).join("")
-      : state(t("js.auth.no_apps"), "empty");
+    if (data.total > 0) {
+      applicationForm.hidden = true;
+      applicationNotice.hidden = false;
+      applicationNotice.textContent = t("js.auth.application_locked");
+    }
   } catch (error) {
-    applicationHistory.innerHTML = state(error.message, "error");
+    applicationNotice.hidden = false;
+    applicationNotice.textContent = error.message;
   }
 }
 
@@ -306,7 +305,7 @@ applicationForm.addEventListener("submit", async (event) => {
     });
     applicationForm.reset();
     showFeedback(t("js.auth.app_submitted"));
-    await loadApplications();
+    await loadApplicationState();
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {

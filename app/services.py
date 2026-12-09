@@ -49,6 +49,12 @@ class PendingApplicationExists(ServiceError):
     pass
 
 
+class ApplicationAlreadyExists(ServiceError):
+    """One administrator application per account, including rejected ones."""
+
+    pass
+
+
 class ApplicationNotFound(ServiceError):
     pass
 
@@ -81,6 +87,22 @@ class ClassCodeContention(ServiceError):
 
 class ClassNotFound(ServiceError):
     pass
+
+
+class NotClassOwner(ServiceError):
+    """A staff member tried to change a class that belongs to someone else."""
+
+    def __init__(self, class_id: int) -> None:
+        super().__init__(f"Class {class_id} is managed by another administrator")
+        self.class_id = class_id
+
+
+class InvalidOwner(ServiceError):
+    """The requested class owner is not an existing staff account."""
+
+    def __init__(self, owner_id: int) -> None:
+        super().__init__(f"User {owner_id} cannot own a class")
+        self.owner_id = owner_id
 
 
 class MeetingNotFound(ServiceError):
@@ -270,14 +292,11 @@ def revoke_session(db: Session, token: str) -> None:
 def submit_admin_application(
     db: Session, user: User, payload: schemas.AdminApplicationCreate
 ) -> AdminApplication:
-    pending = db.scalar(
-        select(AdminApplication.id).where(
-            AdminApplication.user_id == user.id,
-            AdminApplication.status == ApplicationStatus.PENDING,
-        )
+    existing = db.scalar(
+        select(AdminApplication.id).where(AdminApplication.user_id == user.id)
     )
-    if pending is not None:
-        raise PendingApplicationExists()
+    if existing is not None:
+        raise ApplicationAlreadyExists()
 
     application = AdminApplication(
         user_id=user.id,
@@ -443,7 +462,8 @@ def set_membership_role(
     db: Session, class_id: int, target_user_id: int, actor: User, role: ClubRole
 ) -> ClassMembership:
     """Staff promote a visitor to member (or move a member back)."""
-    _get_class_or_raise(db, class_id)
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
     membership = db.scalar(
         select(ClassMembership).where(
             ClassMembership.class_id == class_id,
@@ -475,6 +495,8 @@ def set_membership_role(
 
 
 def remove_membership(db: Session, class_id: int, target_user_id: int, actor: User) -> None:
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
     membership = db.scalar(
         select(ClassMembership).where(
             ClassMembership.class_id == class_id,
@@ -520,6 +542,23 @@ def _generate_next_class_code(db: Session) -> str:
     return f"{next_num:04d}"
 
 
+def _resolve_owner(db: Session, owner_id: int | None) -> int | None:
+    """Validate an optional class owner; None leaves the class unassigned."""
+    if owner_id is None:
+        return None
+    owner = db.get(User, owner_id)
+    if owner is None or owner.role not in (Role.ADMIN, Role.SUPERADMIN):
+        raise InvalidOwner(owner_id)
+    return owner.id
+
+
+def ensure_can_manage(course: ExtraClass, actor: User) -> None:
+    """Superadmins manage every class; other staff only the classes they own."""
+    if actor.role == Role.SUPERADMIN or course.created_by_id == actor.id:
+        return
+    raise NotClassOwner(course.id)
+
+
 def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> ExtraClass:
     # Server auto-generates the code. Any client-supplied value is ignored.
     code = _generate_next_class_code(db)
@@ -537,7 +576,7 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         age_min=payload.age_min,
         age_max=payload.age_max,
         status=payload.status,
-        created_by_id=actor.id,
+        created_by_id=_resolve_owner(db, payload.owner_id),
     )
     db.add(course)
     db.flush()
@@ -558,6 +597,7 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
             start_time=seed.start_time,
             end_time=end_time,
             room=_clean(seed.room) or None,
+            audience=seed.audience,
         )
         db.add(meeting)
 
@@ -600,6 +640,8 @@ def update_class(
         raise ClassNotFound(class_id)
 
     changes = payload.model_dump(exclude_unset=True)
+    if "owner_id" in changes:
+        course.created_by_id = _resolve_owner(db, changes.pop("owner_id"))
     changes = {
         field: value
         for field, value in changes.items()
@@ -682,7 +724,8 @@ def _ensure_slot_free(
 def create_meeting(
     db: Session, class_id: int, actor: User, payload: schemas.MeetingCreate
 ) -> ClassMeeting:
-    _get_class_or_raise(db, class_id)
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
     _validate_times(payload.start_time, payload.end_time)
     _ensure_slot_free(db, class_id, payload.weekday, payload.start_time)
 
@@ -713,7 +756,8 @@ def create_meeting(
 def update_meeting(
     db: Session, class_id: int, meeting_id: int, actor: User, payload: schemas.MeetingUpdate
 ) -> ClassMeeting:
-    _get_class_or_raise(db, class_id)
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
     meeting = db.scalar(
         select(ClassMeeting).where(
             ClassMeeting.id == meeting_id, ClassMeeting.class_id == class_id
@@ -755,6 +799,8 @@ def update_meeting(
 
 
 def delete_meeting(db: Session, class_id: int, meeting_id: int, actor: User) -> None:
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
     meeting = db.scalar(
         select(ClassMeeting).where(
             ClassMeeting.id == meeting_id, ClassMeeting.class_id == class_id
@@ -787,6 +833,8 @@ def _validate_news_scope(
 
 def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPost:
     _validate_news_scope(db, payload.class_id, payload.audience)
+    if payload.class_id is not None:
+        ensure_can_manage(db.get(ExtraClass, payload.class_id), actor)
 
     post = NewsPost(
         title=payload.title.strip(),
@@ -830,6 +878,9 @@ def update_news(
     class_id = changes.get("class_id", post.class_id)
     audience = changes.get("audience", post.audience)
     _validate_news_scope(db, class_id, audience)
+    for scope_id in {post.class_id, class_id}:
+        if scope_id is not None:
+            ensure_can_manage(db.get(ExtraClass, scope_id), actor)
 
     for field in ("title", "body"):
         if changes.get(field) is not None:
@@ -857,6 +908,8 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
     post = db.get(NewsPost, news_id)
     if post is None:
         raise NewsNotFound(news_id)
+    if post.class_id is not None:
+        ensure_can_manage(db.get(ExtraClass, post.class_id), actor)
 
     log_event(
         db,

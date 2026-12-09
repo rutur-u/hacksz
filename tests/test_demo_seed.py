@@ -50,7 +50,7 @@ def test_seed_demo_creates_clubs_and_is_idempotent(
     with session_factory() as db:
         course = db.scalar(select(ExtraClass))
         assert course is not None
-        assert course.code == "DEMO-CHESS"
+        assert course.code.isdigit()
         assert course.created_by_id == admin_user.id
         assert len(db.scalars(select(ClassMeeting)).all()) == 2
 

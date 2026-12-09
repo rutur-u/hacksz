@@ -123,8 +123,17 @@ def test_staff_can_list_and_filter_students(
             "category": "Engineering",
             "teacher_name": "Dr Novak",
             "capacity": 20,
+            "location": "Lab 3",
             "status": "published",
             "owner_id": admin_user.id,
+            "meetings": [
+                {
+                    "weekday": 2,
+                    "start_time": "16:00:00",
+                    "end_time": "17:30:00",
+                    "room": "Lab 3",
+                }
+            ],
         },
     ).json()
     for email in ("anna@uni.edu", "bob@uni.edu"):
