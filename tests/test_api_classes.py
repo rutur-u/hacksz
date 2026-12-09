@@ -144,7 +144,7 @@ def test_staff_manage_weekly_slots(
     superadmin: User,
     admin_user: User,
 ) -> None:
-    course = _create_class(client, superadmin, login)
+    course = _create_class(client, superadmin, login, owner_id=admin_user.id)
     url = f"/api/classes/{course['id']}/meetings"
 
     register(email="anna@uni.edu")

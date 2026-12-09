@@ -39,7 +39,7 @@
       <div class="panel-heading">
         <div>
           <h2>Class catalogue</h2>
-          <p class="muted">Staff can see drafts, published and archived classes.</p>
+          <p class="muted">Classes you manage. Main admins see the whole catalogue.</p>
         </div>
         <button class="btn btn-primary btn-sm" id="new-class" type="button" data-superadmin hidden>New class</button>
       </div>
@@ -81,6 +81,11 @@
             <option value="published">Published</option>
             <option value="archived">Archived</option>
           </select>
+        </div>
+        <div class="field field-short" id="class-owner-field" hidden>
+          <label for="admin-class-owner">Owner</label>
+          <select id="admin-class-owner" name="owner_id"></select>
+          <p class="field-hint">Leave empty to assign later. Only the main admin can manage an unassigned class.</p>
         </div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">Save class</button>

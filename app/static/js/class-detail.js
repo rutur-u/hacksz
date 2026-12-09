@@ -6,6 +6,7 @@ import {
   request,
   setBusy,
   state,
+  t,
 } from "./api.js";
 
 const page = document.querySelector("[data-class-id]");
@@ -20,21 +21,24 @@ let joinMessage = "";
 function joinArea() {
   const next = encodeURIComponent(`/classes/${classId}`);
   if (!session?.user) {
-    return `<a class="btn btn-primary" href="/register?next=${next}#login">Sign in to join</a>`;
+    return `<a class="btn btn-primary" href="/register?next=${next}#login">${t("class_detail.sign_in")}</a>`;
   }
   if (membership) {
-    return state(`You joined this class as a ${membership.role}.`, "success");
+    return state(
+      t("class_detail.joined", { role: t(`club_role.${membership.role}`) }),
+      "success",
+    );
   }
   if (roleUnavailable) {
-    return state("You already have a role in this class. The exact role is not available from this public endpoint.", "info");
+    return state(t("class_detail.already_role"), "info");
   }
   if (course.status !== "published") {
-    return state("This class is not open for joining.", "info");
+    return state(t("class_detail.not_open"), "info");
   }
   return `
     ${joinMessage ? state(joinMessage, "error") : ""}
-    <button class="btn btn-primary" type="button" data-join-class>Join as visitor</button>
-    <p class="muted join-note">Joining gives you visitor access. Class staff can promote visitors to members.</p>`;
+    <button class="btn btn-primary" type="button" data-join-class>${t("class_detail.join")}</button>
+    <p class="muted join-note">${t("class_detail.join_note")}</p>`;
 }
 
 function render() {
@@ -46,41 +50,41 @@ function render() {
         <div>
           <p class="eyebrow">${escapeHtml(course.code)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}</p>
           <h1>${escapeHtml(course.title)}</h1>
-          <p class="lead">Led by ${escapeHtml(course.teacher_name)}</p>
+          <p class="lead">${t("classes.led_by", { name: escapeHtml(course.teacher_name) })}</p>
         </div>
-        <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
+        <span class="pill pill-${escapeHtml(course.status)}">${t(`status.${course.status}`)}</span>
       </header>
       <div class="class-detail-body">
         <section aria-labelledby="about-class">
-          <h2 id="about-class">About this class</h2>
-          <p class="pre-line">${escapeHtml(course.description || "No description has been added yet.")}</p>
-          <p class="muted">${course.capacity ? `Class capacity: ${course.capacity}` : "No fixed class capacity"}</p>
+          <h2 id="about-class">${t("class_detail.about")}</h2>
+          <p class="pre-line">${escapeHtml(course.description || t("class_detail.no_description"))}</p>
+          <p class="muted">${course.capacity ? t("class_detail.capacity", { count: course.capacity }) : t("class_detail.no_capacity")}</p>
         </section>
-        <aside class="join-panel" aria-label="Join this class">
-          <h2>Take part</h2>
+        <aside class="join-panel" aria-label="${t("class_detail.take_part")}">
+          <h2>${t("class_detail.take_part")}</h2>
           ${joinArea()}
         </aside>
       </div>
       <section class="meeting-section" aria-labelledby="meeting-title">
-        <h2 id="meeting-title">Weekly meetings</h2>
+        <h2 id="meeting-title">${t("class_detail.weekly")}</h2>
         ${meetings.length ? `
           <ul class="schedule-list">
             ${meetings.map((meeting) => `
               <li>
                 <strong>${escapeHtml(WEEKDAYS[meeting.weekday])}</strong>
                 <span>${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</span>
-                <span>${escapeHtml(meeting.room || "Room to be announced")}</span>
-                ${meeting.audience === "members" ? "<span class=\"pill\">Members only</span>" : ""}
+                <span>${escapeHtml(meeting.room || t("class_detail.room_tba"))}</span>
+                ${meeting.audience === "members" ? `<span class="pill">${t("classes.members_only")}</span>` : ""}
                 ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
               </li>`).join("")}
-          </ul>` : state("No weekly meeting slots are visible to you.", "empty")}
+          </ul>` : state(t("class_detail.no_meetings"), "empty")}
       </section>
     </article>`;
-  document.title = `${course.title} · smbuclubs`;
+  document.title = `${course.title} · ${t("site.name")}`;
 }
 
 async function join(button) {
-  setBusy(button, true, "Joining…");
+  setBusy(button, true, t("class_detail.joining"));
   joinMessage = "";
   try {
     membership = await request(`/api/classes/${classId}/membership`, { method: "POST" });
@@ -100,14 +104,14 @@ mount.addEventListener("click", (event) => {
 });
 
 async function load() {
-  mount.innerHTML = state("Loading class details…");
+  mount.innerHTML = state(t("class_detail.loading"));
   const [courseResult, sessionResult] = await Promise.allSettled([
     request(`/api/classes/${classId}`),
     getMe(),
   ]);
   if (courseResult.status === "rejected") {
     mount.innerHTML = `${state(courseResult.reason.message, "error")}
-      <a class="btn btn-ghost" href="/classes">Return to the catalogue</a>`;
+      <a class="btn btn-ghost" href="/classes">${t("class_detail.back")}</a>`;
     return;
   }
   course = courseResult.value;

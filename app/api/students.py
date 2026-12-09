@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import schemas
 from app.api.deps import require_roles
 from app.db import get_db
-from app.models import Role, StudentProfile, User
+from app.models import ClassMembership, ExtraClass, Role, StudentProfile, User
 
 router = APIRouter(prefix="/students", tags=["students"])
 
@@ -36,13 +36,26 @@ def list_students(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
+    actor: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
 ) -> schemas.StudentList:
     stmt = (
         select(User)
         .outerjoin(StudentProfile, StudentProfile.user_id == User.id)
         .where(User.role == Role.STUDENT)
     )
+    if actor.role != Role.SUPERADMIN:
+        # Admins only see students who joined one of their own clubs.
+        stmt = stmt.where(
+            User.id.in_(
+                select(ClassMembership.user_id).where(
+                    ClassMembership.class_id.in_(
+                        select(ExtraClass.id).where(
+                            ExtraClass.created_by_id == actor.id
+                        )
+                    )
+                )
+            )
+        )
     if q:
         pattern = f"%{q.strip()}%"
         stmt = stmt.where(

@@ -7,17 +7,22 @@ Run locally with::
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 
-from app import content, i18n
+from app import content, i18n, services
 from app.api import api_router
+from app.db import get_db
+from app.models import ClassMembership, ClassStatus, ExtraClass
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -31,6 +36,16 @@ templates.env.globals.update(
 app = FastAPI(title=content.SITE_NAME, version="0.1.0")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
+
+
+@app.exception_handler(services.NotClassOwner)
+async def class_not_owner(_: Request, exc: services.NotClassOwner) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+
+@app.exception_handler(services.InvalidOwner)
+async def invalid_class_owner(_: Request, exc: services.InvalidOwner) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 @app.middleware("http")
@@ -69,18 +84,38 @@ def render(request: Request, template_name: str, active: str, **context: object)
             "languages": i18n.LANGUAGES,
             "site_name": i18n.translate(locale, "site.name"),
             "t": lambda key, **values: i18n.translate(locale, key, **values),
+            "i18n_json": json.dumps(
+                i18n.frontend_dictionary(locale), ensure_ascii=False
+            ),
             **context,
         },
     )
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request) -> HTMLResponse:
+def home(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    published = db.scalars(
+        select(ExtraClass)
+        .where(ExtraClass.status == ClassStatus.PUBLISHED)
+        .options(selectinload(ExtraClass.memberships))
+        .order_by(ExtraClass.created_at.desc())
+    ).all()
+    members = db.scalar(select(func.count()).select_from(ClassMembership)) or 0
+    open_count = sum(
+        1
+        for course in published
+        if course.capacity is None or len(course.memberships) < course.capacity
+    )
+    clubs = []
+    for course in published[:6]:
+        meetings = sorted(course.meetings, key=lambda slot: (slot.weekday, slot.start_time))
+        clubs.append({"course": course, "meeting": meetings[0] if meetings else None})
     return render(
         request,
         "index.html",
         active="home",
-        news=content.NEWS,
+        stats={"clubs": len(published), "members": members, "open": open_count},
+        clubs=clubs,
         quick_links=content.QUICK_LINKS,
     )
 

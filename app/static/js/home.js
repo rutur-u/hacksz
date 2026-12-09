@@ -1,13 +1,15 @@
-import { escapeHtml, request, state } from "./api.js";
+import { LOCALE, escapeHtml, request, state, t } from "./api.js";
 
 const mount = document.querySelector("#home-news");
 
 function newsArticle(post) {
   const date = new Date(post.published_at);
   const validDate = !Number.isNaN(date.getTime());
-  const day = validDate ? new Intl.DateTimeFormat("en", { day: "2-digit" }).format(date) : "—";
-  const month = validDate ? new Intl.DateTimeFormat("en", { month: "short" }).format(date) : "News";
-  const tag = post.audience === "members" ? "Members" : post.class_id ? "Club" : "Campus";
+  const day = validDate ? new Intl.DateTimeFormat(LOCALE, { day: "2-digit" }).format(date) : "—";
+  const month = validDate ? new Intl.DateTimeFormat(LOCALE, { month: "short" }).format(date) : "";
+  const tag = post.audience === "members"
+    ? t("home.news_tag_members")
+    : post.class_id ? t("home.news_tag_club") : t("home.news_tag_campus");
   return `
     <article class="news-item">
       <div class="news-date" aria-hidden="true">
@@ -23,12 +25,12 @@ function newsArticle(post) {
 }
 
 async function loadNews() {
-  mount.innerHTML = state("Loading news…");
+  mount.innerHTML = state(t("home.news_loading"));
   try {
     const data = await request("/api/news?limit=6");
     mount.innerHTML = data.items.length
       ? data.items.map(newsArticle).join("")
-      : state("No news has been published yet. Check back soon.", "empty");
+      : state(t("home.news_empty"), "empty");
   } catch (error) {
     mount.innerHTML = `${state(error.message, "error")}
       <button class="btn btn-ghost btn-sm state-retry" type="button">Try again</button>`;

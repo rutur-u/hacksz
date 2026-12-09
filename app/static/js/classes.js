@@ -6,6 +6,7 @@ import {
   query,
   request,
   state,
+  t,
 } from "./api.js";
 
 const form = document.querySelector("#class-filters");
@@ -48,25 +49,25 @@ function classCard(course) {
         </div>
         ${course.category ? categoryBadge(course.category) : ""}
       </div>
-      <p class="catalogue-teacher">Led by ${escapeHtml(course.teacher_name)}</p>
+      <p class="catalogue-teacher">${t("classes.led_by", { name: escapeHtml(course.teacher_name) })}</p>
       ${course.description ? `<p class="catalogue-description">${escapeHtml(course.description)}</p>` : ""}
       <ul class="meeting-summary">
         ${meetings.length
-          ? meetings.map((meeting) => `<li>${escapeHtml(meetingText(meeting))}${meeting.audience === "members" ? " · Members only" : ""}</li>`).join("")
-          : "<li>No visible weekly meeting slots</li>"}
+          ? meetings.map((meeting) => `<li>${escapeHtml(meetingText(meeting))}${meeting.audience === "members" ? ` · ${t("classes.members_only")}` : ""}</li>`).join("")
+          : `<li>${t("classes.no_visible_slots")}</li>`}
       </ul>
       <div class="catalogue-card-foot">
-        <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
-        <span class="muted">${course.capacity ? `Capacity ${course.capacity}` : "Open capacity"}</span>
-        <a class="card-more" href="/classes/${course.id}">View class <span aria-hidden="true">→</span></a>
+        <span class="pill pill-${escapeHtml(course.status)}">${t(`status.${course.status}`)}</span>
+        <span class="muted">${course.capacity ? t("classes.capacity", { count: course.capacity }) : t("classes.open_capacity")}</span>
+        <a class="card-more" href="/classes/${course.id}">${t("classes.view")} <span aria-hidden="true">→</span></a>
       </div>
     </article>`;
 }
 
 function emptyState() {
   return `<div class="state state-empty" role="status">
-    <p>没有找到匹配的社团</p>
-    <button class="btn btn-ghost btn-sm" type="button" data-clear-filters>Clear filters</button>
+    <p>${t("classes.empty")}</p>
+    <button class="btn btn-ghost btn-sm" type="button" data-clear-filters>${t("classes.clear")}</button>
   </div>`;
 }
 
@@ -82,7 +83,7 @@ function syncUrl() {
 
 function populateCategories(selected) {
   const categories = [...new Set(catalogue.map((item) => item.category).filter(Boolean))].sort();
-  categoryInput.innerHTML = `<option value="">All categories</option>${categories.map((category) =>
+  categoryInput.innerHTML = `<option value="">${t("classes.all_categories")}</option>${categories.map((category) =>
     `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}`;
   categoryInput.value = selected;
 }
@@ -125,8 +126,13 @@ function render() {
     .map((entry) => entry.course);
 
   count.textContent = weekday === ""
-    ? `${items.length} ${items.length === 1 ? "class" : "classes"} found`
-    : `${items.length} ${items.length === 1 ? "class" : "classes"} meet on ${WEEKDAYS[Number(weekday)]}`;
+    ? t(items.length === 1 ? "classes.found_one" : "classes.found_many", {
+        count: items.length,
+      })
+    : t("classes.meet_on", {
+        count: items.length,
+        day: WEEKDAYS[Number(weekday)],
+      });
   results.innerHTML = items.length
     ? items.map(classCard).join("")
     : emptyState();
@@ -135,7 +141,7 @@ function render() {
 
 async function loadCatalogue(selectedCategory = "") {
   const sequence = ++loadSequence;
-  results.innerHTML = state("Loading classes…");
+  results.innerHTML = state(t("classes.loading"));
   count.textContent = "";
   try {
     const data = await request("/api/classes?limit=100");

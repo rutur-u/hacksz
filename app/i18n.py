@@ -35,6 +35,38 @@ def translate(locale: str, key: str, **values: object) -> str:
     return text.format(**values) if values else text
 
 
+FRONTEND_PREFIXES = (
+    "nav.",
+    "theme.",
+    "header.",
+    "status.",
+    "club_role.",
+    "role.",
+    "user_status.",
+    "weekday.",
+    "home.news_",
+    "home.stats.",
+    "home.clubs_",
+    "home.club_",
+    "classes.",
+    "class_detail.",
+    "my_classes.",
+    "auth.",
+    "application.",
+)
+FRONTEND_KEYS = ("site.name", "home.view_all")
+
+
+def frontend_dictionary(locale: str) -> dict[str, str]:
+    """Strings the browser needs, with English as the fallback."""
+    merged = {**_load_locale(DEFAULT_LOCALE), **_load_locale(locale)}
+    return {
+        key: value
+        for key, value in merged.items()
+        if key.startswith(FRONTEND_PREFIXES) or key in FRONTEND_KEYS
+    }
+
+
 def _from_accept_language(header: str | None) -> str | None:
     if not header:
         return None

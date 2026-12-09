@@ -1,119 +1,69 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}发现你的社团 &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('home.heading') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
-<div lang="zh-CN">
-  <section class="landing-hero">
-    <p class="hero-kicker">发现 &middot; 连接 &middot; 成长</p>
-    <h1>发现你的社团</h1>
-    <p class="hero-subtitle">
-      在这里遇见同频伙伴，探索兴趣、收获成长，让大学生活拥有更多精彩。
-    </p>
-    <a class="hero-button" href="/classes">浏览全部社团 {{ icon("arrow-right") }}</a>
-    <p class="hero-english" lang="en">Every extra class on campus, in one place.</p>
-  </section>
+<section class="landing-hero">
+  <p class="hero-kicker">{{ t('home.eyebrow') }}</p>
+  <h1>{{ t('home.heading') }}</h1>
+  <p class="hero-subtitle">{{ t('home.lead') }}</p>
+  <a class="hero-button" href="/classes">{{ t('home.find_class') }} {{ icon("arrow-right") }}</a>
+</section>
 
-  <dl class="stats-row" aria-label="社团统计">
-    <div class="stat">
-      <dt>社团总数</dt>
-      <dd>24</dd>
-    </div>
-    <div class="stat">
-      <dt>社团成员</dt>
-      <dd>3,800</dd>
-    </div>
-    <div class="stat">
-      <dt>开放招募</dt>
-      <dd>8</dd>
-    </div>
-  </dl>
+<dl class="stats-row" aria-label="{{ t('home.stats.label') }}">
+  <div class="stat">
+    <dt>{{ t('home.stats.clubs') }}</dt>
+    <dd>{{ stats.clubs }}</dd>
+  </div>
+  <div class="stat">
+    <dt>{{ t('home.stats.members') }}</dt>
+    <dd>{{ stats.members }}</dd>
+  </div>
+  <div class="stat">
+    <dt>{{ t('home.stats.open') }}</dt>
+    <dd>{{ stats.open }}</dd>
+  </div>
+</dl>
 
-  <section class="section clubs-section" aria-labelledby="clubs-title">
-    <div class="section-head">
-      <div>
-        <h2 id="clubs-title">热门社团</h2>
-        <p class="muted">从兴趣出发，找到让你心动的那一群人。</p>
+<section class="section clubs-section" aria-labelledby="clubs-title">
+  <div class="section-head">
+    <div>
+      <h2 id="clubs-title">{{ t('home.clubs_title') }}</h2>
+      <p class="muted">{{ t('home.clubs_lead') }}</p>
+    </div>
+    <a class="clubs-more" href="/classes">{{ t('home.view_all') }} {{ icon("arrow-right") }}</a>
+  </div>
+
+  <div class="club-grid">
+    {% for item in clubs %}
+    {% set course = item.course %}
+    {% set meeting = item.meeting %}
+    <a class="club-card" href="/classes/{{ course.id }}" aria-label="{{ course.title }}">
+      <div class="club-card-head">
+        <h3>{{ course.title }}</h3>
+        {% if course.category %}<span class="club-badge">{{ course.category }}</span>{% endif %}
       </div>
-      <a class="clubs-more" href="/classes">查看全部 {{ icon("arrow-right") }}</a>
-    </div>
-
-    <div class="club-grid">
-      <a class="club-card" href="/classes" aria-label="了解机器人协会">
-        <div class="club-card-head">
-          <h3>机器人协会</h3>
-          <span class="club-badge club-badge-tech"><span aria-hidden="true">🤖</span>科技</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周三</span></li>
-          <li><span class="club-meta-label">时间</span><span>19:00&ndash;20:30</span></li>
-          <li><span class="club-meta-label">地点</span><span>工程楼 B204</span></li>
-        </ul>
-      </a>
-
-      <a class="club-card" href="/classes" aria-label="了解星辉合唱团">
-        <div class="club-card-head">
-          <h3>星辉合唱团</h3>
-          <span class="club-badge club-badge-art"><span aria-hidden="true">🎨</span>艺术</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周一</span></li>
-          <li><span class="club-meta-label">时间</span><span>18:30&ndash;20:00</span></li>
-          <li><span class="club-meta-label">地点</span><span>艺术中心排练厅</span></li>
-        </ul>
-      </a>
-
-      <a class="club-card" href="/classes" aria-label="了解光影摄影社">
-        <div class="club-card-head">
-          <h3>光影摄影社</h3>
-          <span class="club-badge club-badge-art"><span aria-hidden="true">🎨</span>艺术</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周五</span></li>
-          <li><span class="club-meta-label">时间</span><span>16:00&ndash;17:30</span></li>
-          <li><span class="club-meta-label">地点</span><span>学生活动中心 302</span></li>
-        </ul>
-      </a>
-
-      <a class="club-card" href="/classes" aria-label="了解篮球俱乐部">
-        <div class="club-card-head">
-          <h3>篮球俱乐部</h3>
-          <span class="club-badge club-badge-sports"><span aria-hidden="true">⚽</span>体育</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周二</span></li>
-          <li><span class="club-meta-label">时间</span><span>17:00&ndash;18:30</span></li>
-          <li><span class="club-meta-label">地点</span><span>东区篮球场</span></li>
-        </ul>
-      </a>
-
-      <a class="club-card" href="/classes" aria-label="了解俄语文化社">
-        <div class="club-card-head">
-          <h3>俄语文化社</h3>
-          <span class="club-badge club-badge-culture">人文</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周四</span></li>
-          <li><span class="club-meta-label">时间</span><span>19:00&ndash;20:00</span></li>
-          <li><span class="club-meta-label">地点</span><span>图书馆研讨室 2</span></li>
-        </ul>
-      </a>
-
-      <a class="club-card" href="/classes" aria-label="了解青年志愿者协会">
-        <div class="club-card-head">
-          <h3>青年志愿者协会</h3>
-          <span class="club-badge club-badge-community">公益</span>
-        </div>
-        <ul class="club-details">
-          <li><span class="club-meta-label">活动日</span><span>每周六</span></li>
-          <li><span class="club-meta-label">时间</span><span>09:30&ndash;11:00</span></li>
-          <li><span class="club-meta-label">地点</span><span>学生服务中心</span></li>
-        </ul>
-      </a>
-    </div>
-  </section>
-</div>
+      <ul class="club-details">
+        <li>
+          <span class="club-meta-label">{{ t('home.club_day') }}</span>
+          <span>{% if meeting %}{{ t('weekday.' ~ meeting.weekday) }}{% else %}—{% endif %}</span>
+        </li>
+        <li>
+          <span class="club-meta-label">{{ t('home.club_time') }}</span>
+          <span>{% if meeting %}{{ meeting.start_time.strftime('%H:%M') }}&ndash;{{ meeting.end_time.strftime('%H:%M') }}{% else %}—{% endif %}</span>
+        </li>
+        <li>
+          <span class="club-meta-label">{{ t('home.club_place') }}</span>
+          <span>{{ meeting.room if meeting and meeting.room else t('class_detail.room_tba') }}</span>
+        </li>
+      </ul>
+    </a>
+    {% else %}
+    <p class="muted">{{ t('classes.empty_catalogue') }}</p>
+    {% endfor %}
+  </div>
+</section>
 
 <section class="section portal-section" aria-labelledby="start-title">
   <div class="section-head">
@@ -139,7 +89,7 @@
     <p class="muted">{{ t('home.news_lead') }}</p>
   </div>
   <div class="news-list" id="home-news" aria-live="polite">
-    <div class="state" role="status">Loading news…</div>
+    <div class="state" role="status">{{ t('home.news_loading') }}</div>
   </div>
 </section>
 {% endblock %}

@@ -70,6 +70,11 @@ def list_classes(
     q: str | None = Query(default=None, max_length=120, description="Code, title or teacher"),
     category: str | None = Query(default=None, max_length=80),
     status_filter: ClassStatus | None = Query(default=None, alias="status"),
+    scope: str | None = Query(
+        default=None,
+        pattern="^(managed|all)$",
+        description="managed returns only classes the caller may administer",
+    ),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -77,11 +82,27 @@ def list_classes(
 ) -> schemas.ClassList:
     stmt = select(ExtraClass)
     if _is_staff(user):
+        if user.role != Role.SUPERADMIN:
+            # Admins see the public catalogue plus the classes they own.
+            stmt = stmt.where(
+                or_(
+                    ExtraClass.status == ClassStatus.PUBLISHED,
+                    ExtraClass.created_by_id == user.id,
+                )
+            )
         if status_filter is not None:
             stmt = stmt.where(ExtraClass.status == status_filter)
     else:
         # Visitors and students only ever see the published catalogue.
         stmt = stmt.where(ExtraClass.status == ClassStatus.PUBLISHED)
+
+    if scope == "managed":
+        if not _is_staff(user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required"
+            )
+        if user.role != Role.SUPERADMIN:
+            stmt = stmt.where(ExtraClass.created_by_id == user.id)
 
     if q:
         pattern = f"%{q.strip()}%"
@@ -107,6 +128,25 @@ def list_classes(
     )
 
 
+@router.get("/mine", response_model=schemas.ClassList)
+def my_classes(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> schemas.ClassList:
+    """Clubs the signed-in person has joined, as a visitor or a member."""
+    class_ids = select(ClassMembership.class_id).where(
+        ClassMembership.user_id == user.id
+    )
+    courses = db.scalars(
+        select(ExtraClass).where(ExtraClass.id.in_(class_ids)).order_by(ExtraClass.title)
+    ).all()
+    member_class_ids = _member_class_ids(db, user)
+    return schemas.ClassList(
+        items=[_class_out(course, user, member_class_ids) for course in courses],
+        total=len(courses),
+    )
+
+
 @router.get("/{class_id}", response_model=schemas.ClassOut)
 def get_class(
     class_id: int,
@@ -114,10 +154,16 @@ def get_class(
     user: User | None = Depends(get_optional_user),
 ) -> schemas.ClassOut:
     course = db.get(ExtraClass, class_id)
-    if course is None or (
-        course.status != ClassStatus.PUBLISHED and not _is_staff(user)
-    ):
+    if course is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
+    if course.status != ClassStatus.PUBLISHED:
+        allowed = user is not None and (
+            user.role == Role.SUPERADMIN or course.created_by_id == user.id
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
+            )
     return _class_out(course, user, _member_class_ids(db, user))
 
 
@@ -268,10 +314,16 @@ def list_memberships(
     class_id: int,
     role_filter: ClubRole | None = Query(default=None, alias="role"),
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(*STAFF_ROLES)),
+    actor: User = Depends(require_roles(*STAFF_ROLES)),
 ) -> schemas.MembershipList:
-    if db.get(ExtraClass, class_id) is None:
+    course = db.get(ExtraClass, class_id)
+    if course is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Class not found")
+    if actor.role != Role.SUPERADMIN and course.created_by_id != actor.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This class is managed by another administrator",
+        )
 
     stmt = select(ClassMembership).where(ClassMembership.class_id == class_id)
     if role_filter is not None:

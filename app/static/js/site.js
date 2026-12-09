@@ -1,4 +1,4 @@
-import { getMe, refreshMe, request, setBusy } from "./api.js";
+import { getMe, refreshMe, request, setBusy, t } from "./api.js";
 
 const guestAction = document.querySelector("[data-guest-action]");
 const userAction = document.querySelector("[data-user-action]");
@@ -15,7 +15,7 @@ function applyTheme(theme) {
   themeToggle?.setAttribute("aria-pressed", String(theme === "dark"));
   themeToggle?.setAttribute(
     "aria-label",
-    theme === "dark" ? "切换到浅色模式" : "切换到深色模式",
+    theme === "dark" ? t("theme.switch_light") : t("theme.switch_dark"),
   );
 }
 
@@ -35,14 +35,14 @@ function closeNav() {
   if (!nav || !navToggle) return;
   nav.classList.remove("is-open");
   navToggle.setAttribute("aria-expanded", "false");
-  navToggle.setAttribute("aria-label", "打开导航菜单");
+  navToggle.setAttribute("aria-label", t("nav.open"));
 }
 
 navToggle?.addEventListener("click", () => {
   if (!nav) return;
   const open = nav.classList.toggle("is-open");
   navToggle.setAttribute("aria-expanded", String(open));
-  navToggle.setAttribute("aria-label", open ? "关闭导航菜单" : "打开导航菜单");
+  navToggle.setAttribute("aria-label", open ? t("nav.close") : t("nav.open"));
 });
 
 nav?.addEventListener("click", (event) => {
@@ -74,7 +74,7 @@ getMe().then(renderSession).catch(() => renderSession(null));
 window.addEventListener("auth:changed", (event) => renderSession(event.detail));
 
 logoutButton?.addEventListener("click", async () => {
-  setBusy(logoutButton, true, "Signing out…");
+  setBusy(logoutButton, true, t("header.signing_out"));
   try {
     await request("/api/auth/logout", { method: "POST" });
     await refreshMe();

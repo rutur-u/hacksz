@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}My classes &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('my_classes.title') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
-  <p class="eyebrow">Your schedule</p>
-  <h1>My classes</h1>
-  <p class="lead">Your joined classes and weekly meeting times, all in one place.</p>
+  <p class="eyebrow">{{ t('my_classes.eyebrow') }}</p>
+  <h1>{{ t('my_classes.title') }}</h1>
+  <p class="lead">{{ t('my_classes.lead') }}</p>
 </section>
 <div id="my-classes" aria-live="polite">
-  <div class="state" role="status">Checking your account…</div>
+  <div class="state" role="status">{{ t('my_classes.checking') }}</div>
 </div>
 {% endblock %}
 

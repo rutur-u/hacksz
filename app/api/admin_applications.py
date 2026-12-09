@@ -22,10 +22,10 @@ def submit_application(
 ) -> AdminApplication:
     try:
         return services.submit_admin_application(db, user, payload)
-    except services.PendingApplicationExists as exc:
+    except services.ApplicationAlreadyExists as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="You already have a pending application",
+            detail="You have already submitted an administrator application",
         ) from exc
 
 

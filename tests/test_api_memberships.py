@@ -92,7 +92,7 @@ def test_staff_manage_memberships(
     superadmin: User,
     admin_user: User,
 ) -> None:
-    course = _create_class(client, superadmin, login)
+    course = _create_class(client, superadmin, login, owner_id=admin_user.id)
     url = f"/api/classes/{course['id']}/memberships"
     student = register(email="bob@uni.edu", password="secret123", full_name="Bob Stone")
 
@@ -130,7 +130,7 @@ def test_members_only_meetings_are_hidden_from_visitors(
     superadmin: User,
     admin_user: User,
 ) -> None:
-    course = _create_class(client, superadmin, login)
+    course = _create_class(client, superadmin, login, owner_id=admin_user.id)
     meetings_url = f"/api/classes/{course['id']}/meetings"
 
     login(admin_user.email, "staffpass123")
@@ -174,9 +174,14 @@ def test_members_only_news_is_scoped_to_club_members(
     superadmin: User,
     admin_user: User,
 ) -> None:
-    course = _create_class(client, superadmin, login)
+    course = _create_class(client, superadmin, login, owner_id=admin_user.id)
     other_course = _create_class(
-        client, superadmin, login, code="chess", title="Chess Club"
+        client,
+        superadmin,
+        login,
+        code="chess",
+        title="Chess Club",
+        owner_id=admin_user.id,
     )
 
     login(admin_user.email, "staffpass123")

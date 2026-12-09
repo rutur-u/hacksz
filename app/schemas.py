@@ -181,6 +181,9 @@ class ClassCreate(BaseModel):
     teacher_name: str = Field(min_length=2, max_length=120)
     capacity: int | None = Field(default=None, ge=1, le=1000)
     status: ClassStatus = ClassStatus.DRAFT
+    owner_id: int | None = Field(
+        default=None, description="Staff account that manages this class"
+    )
 
 
 class ClassUpdate(BaseModel):
@@ -190,6 +193,7 @@ class ClassUpdate(BaseModel):
     teacher_name: str | None = Field(default=None, min_length=2, max_length=120)
     capacity: int | None = Field(default=None, ge=1, le=1000)
     status: ClassStatus | None = None
+    owner_id: int | None = None
 
 
 class ClassOut(ORMModel):

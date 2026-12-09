@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "clubs": [
+    {
+      "code": "DEMO-ROBOTICS",
+      "title": "Robotics Lab",
+      "description": "Design, build and program small robots in mixed-year teams. We start with sensors and motor control, then move to a friendly end-of-term challenge. No prior experience is needed; tools and kits are provided.",
+      "category": "Technology",
+      "teacher_name": "Dr Elena Novak",
+      "capacity": 16,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 0,
+          "start_time": "16:00:00",
+          "end_time": "18:00:00",
+          "room": "Engineering Hub B204",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 3,
+          "start_time": "17:00:00",
+          "end_time": "19:00:00",
+          "room": "Maker Space",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-JAZZ",
+      "title": "Campus Jazz Collective",
+      "description": "A relaxed big-band-style ensemble for players of all levels. We rehearse standards and student arrangements, with a campus concert at the end of each term. Bring your own instrument; a drum kit and piano are available.",
+      "category": "Music",
+      "teacher_name": "Marcus Reed",
+      "capacity": 24,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 1,
+          "start_time": "18:30:00",
+          "end_time": "20:30:00",
+          "room": "Music Hall 2",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 5,
+          "start_time": "11:00:00",
+          "end_time": "13:00:00",
+          "room": "Rehearsal Room 1",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-DEBATE",
+      "title": "Debate & Public Speaking",
+      "description": "Practise structured argument, quick thinking and confident delivery in a supportive group. Sessions mix impromptu speaking, team debates and individual feedback. Useful for presentations, interviews and competition debating.",
+      "category": "Humanities",
+      "teacher_name": "Sofia Almeida",
+      "capacity": 20,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 2,
+          "start_time": "17:00:00",
+          "end_time": "18:30:00",
+          "room": "Seminar Room 3",
+          "audience": "everyone"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-TRAIL",
+      "title": "Trail Running Club",
+      "description": "Weekly runs on campus and nearby trails, from easy 5 km loops to longer hill sessions. We group by pace so nobody runs alone. Bring water and shoes with grip; we meet rain or shine.",
+      "category": "Sports",
+      "teacher_name": "Coach Daniel Kim",
+      "capacity": 30,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 5,
+          "start_time": "08:30:00",
+          "end_time": "10:00:00",
+          "room": "Main Gate",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 6,
+          "start_time": "09:00:00",
+          "end_time": "11:00:00",
+          "room": "Riverside Trail",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-FILM",
+      "title": "Film & Documentary Society",
+      "description": "Watch, discuss and make short films. The first half of the term is screenings and analysis; the second is a team documentary project with cameras and editing support. All equipment is provided.",
+      "category": "Media",
+      "teacher_name": "Priya Raman",
+      "capacity": 18,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 3,
+          "start_time": "18:00:00",
+          "end_time": "20:30:00",
+          "room": "Screening Room",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 4,
+          "start_time": "16:00:00",
+          "end_time": "19:00:00",
+          "room": "Edit Suite",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-GARDEN",
+      "title": "Community Garden",
+      "description": "Grow vegetables and herbs together, learn seasonal planting and take produce home. We also run a small seed library and a compost workshop. Gloves and tools are provided; wear clothes you do not mind getting dirty.",
+      "category": "Environment",
+      "teacher_name": "Hannah Lee",
+      "capacity": 25,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 2,
+          "start_time": "15:00:00",
+          "end_time": "17:00:00",
+          "room": "Campus Garden",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 5,
+          "start_time": "10:00:00",
+          "end_time": "12:00:00",
+          "room": "Greenhouse",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-STARTUP",
+      "title": "Startup Studio",
+      "description": "Turn an idea into a tested prototype in one term. Teams interview users, build a simple MVP and pitch to a panel of alumni founders. Open to all faculties; you can join with a team or find one in the first session.",
+      "category": "Entrepreneurship",
+      "teacher_name": "Alex Petrov",
+      "capacity": 20,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 1,
+          "start_time": "19:00:00",
+          "end_time": "21:00:00",
+          "room": "Innovation Hub",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 3,
+          "start_time": "19:00:00",
+          "end_time": "20:30:00",
+          "room": "Mentor Room",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-CALLIGRAPHY",
+      "title": "Chinese Calligraphy Circle",
+      "description": "Learn brush handling, stroke order and the structure of regular script. We work from classic models and finish with a small exhibition of student pieces. Paper, ink and brushes are supplied.",
+      "category": "Arts",
+      "teacher_name": "Lin Wei",
+      "capacity": 15,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 0,
+          "start_time": "17:30:00",
+          "end_time": "19:00:00",
+          "room": "Arts Studio 1",
+          "audience": "everyone"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-ASTRO",
+      "title": "Astronomy Night Watch",
+      "description": "Observe the Moon, planets and bright deep-sky objects through campus telescopes. Sessions start with a short sky briefing and are cancelled only if the sky is fully clouded. Warm clothes recommended.",
+      "category": "Science",
+      "teacher_name": "Dr Omar Haddad",
+      "capacity": 20,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 4,
+          "start_time": "20:00:00",
+          "end_time": "22:00:00",
+          "room": "Campus Observatory",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 4,
+          "start_time": "22:00:00",
+          "end_time": "23:30:00",
+          "room": "Telescope Dome",
+          "audience": "members"
+        }
+      ]
+    },
+    {
+      "code": "DEMO-BOARD",
+      "title": "Board Games & Strategy",
+      "description": "A weekly table for modern board games, from quick card games to longer strategy titles. Members vote on the next rotation and can borrow games for the weekend. New players are always welcome.",
+      "category": "Games",
+      "teacher_name": "Nina Sokolova",
+      "capacity": 24,
+      "status": "published",
+      "meetings": [
+        {
+          "weekday": 6,
+          "start_time": "14:00:00",
+          "end_time": "18:00:00",
+          "room": "Student Lounge",
+          "audience": "everyone"
+        },
+        {
+          "weekday": 2,
+          "start_time": "18:00:00",
+          "end_time": "20:00:00",
+          "room": "Quiet Room",
+          "audience": "members"
+        }
+      ]
+    }
+  ]
+}

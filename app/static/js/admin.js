@@ -16,6 +16,22 @@ const feedback = document.querySelector("#admin-feedback");
 const classSelect = document.querySelector("#admin-class-select");
 const classList = document.querySelector("#admin-class-list");
 const classForm = document.querySelector("#class-form");
+const ownerField = document.querySelector("#class-owner-field");
+const ownerSelect = document.querySelector("#admin-class-owner");
+let ownersLoaded = false;
+
+async function loadOwners() {
+  if (ownersLoaded) return;
+  try {
+    const data = await request("/api/admins?limit=100");
+    ownerSelect.innerHTML = '<option value="">No owner — assign later</option>' + data.items
+      .map((admin) => `<option value="${admin.id}">${escapeHtml(admin.full_name)} · ${escapeHtml(admin.role)}</option>`)
+      .join("");
+    ownersLoaded = true;
+  } catch (error) {
+    // The owner picker is optional: without it the class keeps its current owner.
+  }
+}
 const meetingForm = document.querySelector("#meeting-form");
 const meetingList = document.querySelector("#meeting-list");
 const membershipList = document.querySelector("#membership-list");
@@ -89,14 +105,14 @@ function renderClasses() {
           ${course.status !== "archived" ? `<button class="btn btn-danger btn-sm" type="button" data-action="archive" data-id="${course.id}">Archive</button>` : ""}
         ` : ""}
       </div>
-    </article>`).join("") : state("No classes exist yet.", "empty");
+    </article>`).join("") : state(isSuperadmin ? "No classes exist yet." : "You do not manage any classes yet.", "empty");
 }
 
 function renderMeetings() {
   const course = selectedClass();
   meetingForm.hidden = !course;
   if (!course) {
-    meetingList.innerHTML = state("Create or select a class before managing meetings.", "empty");
+    meetingList.innerHTML = state("Select a class before managing meetings.", "empty");
     return;
   }
   const meetings = [...course.meetings].sort((a, b) =>
@@ -150,7 +166,7 @@ async function reloadClass(classId) {
 async function loadClasses() {
   classList.innerHTML = state("Loading classes…");
   try {
-    const data = await request("/api/classes?limit=100");
+    const data = await request("/api/classes?limit=100&scope=managed");
     classes = data.items;
     if (!classes.some((course) => course.id === selectedClassId)) {
       selectedClassId = classes[0]?.id ?? null;
@@ -177,6 +193,12 @@ function openClassForm(course = null) {
       classForm.elements[name].value = course[name] ?? "";
     });
   }
+  ownerField.hidden = !isSuperadmin;
+  if (isSuperadmin) {
+    loadOwners().then(() => {
+      ownerSelect.value = course?.created_by_id ? String(course.created_by_id) : "";
+    });
+  }
   classForm.scrollIntoView({ behavior: "smooth", block: "start" });
   classForm.elements.title.focus();
 }
@@ -194,6 +216,9 @@ classForm.addEventListener("submit", async (event) => {
     capacity: data.get("capacity") ? Number(data.get("capacity")) : null,
     status: data.get("status"),
   };
+  if (isSuperadmin) {
+    body.owner_id = data.get("owner_id") ? Number(data.get("owner_id")) : null;
+  }
   setBusy(button, true, "Saving…");
   showFeedback("");
   try {

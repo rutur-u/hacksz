@@ -41,7 +41,7 @@
         <span class="brand-name">smbu<span>clubs</span></span>
       </a>
 
-      <button class="nav-toggle" type="button" aria-label="打开导航菜单"
+      <button class="nav-toggle" type="button" aria-label="{{ t('nav.toggle') }}"
               aria-expanded="false" aria-controls="primary-nav" data-nav-toggle>
         <span class="nav-toggle-box" aria-hidden="true">
           <span></span><span></span><span></span>
@@ -70,15 +70,15 @@
              {% if language.code == locale %}aria-current="true"{% endif %}>{{ language.label }}</a>
           {% endfor %}
         </div>
-        <button class="theme-toggle" type="button" aria-label="切换深色模式"
+        <button class="theme-toggle" type="button" aria-label="{{ t('theme.toggle') }}"
                 aria-pressed="false" data-theme-toggle>
           <span class="theme-icon theme-icon-moon">{{ icon("moon") }}</span>
           <span class="theme-icon theme-icon-sun">{{ icon("sun") }}</span>
         </button>
         <a class="btn btn-primary btn-sm" href="/register#login" data-guest-action>{{ t('auth.sign_up') }}</a>
         <div class="header-user" data-user-action hidden>
-          <a class="header-profile" href="/register#account" data-user-name>Account</a>
-          <button class="btn btn-ghost btn-sm" type="button" data-logout>Sign out</button>
+          <a class="header-profile" href="/register#account" data-user-name>{{ t('header.account') }}</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-logout>{{ t('header.sign_out') }}</button>
         </div>
       </div>
     </div>
@@ -95,6 +95,7 @@
     </div>
   </footer>
 
+  <script id="i18n-data" type="application/json">{{ i18n_json | safe }}</script>
   <script type="module" src="{{ url_for('static', path='js/site.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

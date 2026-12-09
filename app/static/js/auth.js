@@ -6,13 +6,15 @@ import {
   request,
   setBusy,
   state,
+  t,
 } from "./api.js";
 
 const forms = document.querySelector("#auth-forms");
 const account = document.querySelector("#account");
 const accountDetails = document.querySelector("#account-details");
+const accountCta = document.querySelector("#account-cta");
 const applicationPanel = document.querySelector("#admin-application");
-const applicationHistory = document.querySelector("#application-history");
+const applicationStatus = document.querySelector("#application-status");
 const feedback = document.querySelector("#auth-feedback");
 const loginForm = document.querySelector("#login-form");
 const registerForm = document.querySelector("#register-form");
@@ -27,7 +29,7 @@ function showFeedback(message, kind = "success") {
 }
 
 function detailRow(label, value) {
-  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "Not provided")}</dd></div>`;
+  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || t("auth.not_provided"))}</dd></div>`;
 }
 
 function renderAccount(session) {
@@ -35,22 +37,25 @@ function renderAccount(session) {
   const profile = session.student_profile;
   const admin = session.admin_profile;
   const rows = [
-    detailRow("Name", user.full_name),
-    detailRow("Email", user.email),
-    detailRow("Role", user.role),
-    detailRow("Account status", user.status),
-    detailRow("Member since", formatDate(user.created_at)),
+    detailRow(t("auth.name"), user.full_name),
+    detailRow(t("auth.email"), user.email),
+    detailRow(t("auth.role"), t(`role.${user.role}`)),
+    detailRow(t("auth.account_status"), t(`user_status.${user.status}`)),
+    detailRow(t("auth.member_since"), formatDate(user.created_at)),
   ];
   if (profile) {
     rows.push(
-      detailRow("Student number", profile.student_number),
-      detailRow("Faculty", profile.faculty),
-      detailRow("Study year", profile.study_year),
-      detailRow("Phone", profile.phone),
+      detailRow(t("auth.student_number"), profile.student_number),
+      detailRow(t("auth.faculty"), profile.faculty),
+      detailRow(t("auth.study_year"), profile.study_year),
+      detailRow(t("auth.phone"), profile.phone),
     );
   }
   if (admin) {
-    rows.push(detailRow("Position", admin.position), detailRow("Department", admin.department));
+    rows.push(
+      detailRow(t("auth.position"), admin.position),
+      detailRow(t("auth.department"), admin.department),
+    );
   }
   accountDetails.innerHTML = `<dl class="profile-grid">${rows.join("")}</dl>`;
 }
@@ -60,43 +65,37 @@ function renderSession(session) {
   forms.hidden = Boolean(user);
   account.hidden = !user;
   applicationPanel.hidden = user?.role !== "student";
+  accountCta.hidden = user?.role !== "student";
   if (user) {
     renderAccount(session);
-    if (user.role === "student") loadApplications();
+    if (user.role === "student") {
+      applicationForm.hidden = false;
+      applicationStatus.hidden = true;
+      checkApplication();
+    }
   } else {
-    applicationHistory.innerHTML = "";
+    applicationStatus.hidden = true;
   }
 }
 
-async function loadApplications() {
-  applicationHistory.innerHTML = state("Loading your applications…");
+async function checkApplication() {
   try {
     const data = await request("/api/admin-applications/me");
-    applicationHistory.innerHTML = data.items.length
-      ? data.items.map((item) => `
-        <article class="list-row">
-          <div class="list-row-main">
-            <div class="list-row-title">
-              <h4>${escapeHtml(item.requested_position)}</h4>
-              <span class="pill pill-${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>
-            </div>
-            <p>${escapeHtml(item.motivation)}</p>
-            <p class="muted">Submitted ${escapeHtml(formatDate(item.created_at))}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</p>
-            ${item.decision_note ? `<p><strong>Decision note:</strong> ${escapeHtml(item.decision_note)}</p>` : ""}
-          </div>
-        </article>`).join("")
-      : state("You have not submitted an administrator application.", "empty");
+    const hasApplication = data.items.length > 0;
+    applicationForm.hidden = hasApplication;
+    applicationStatus.hidden = !hasApplication;
+    accountCta.hidden = hasApplication;
   } catch (error) {
-    applicationHistory.innerHTML = state(error.message, "error");
+    showFeedback(error.message, "error");
   }
 }
 
 async function signOut(button) {
-  setBusy(button, true, "Signing out…");
+  setBusy(button, true, t("header.signing_out"));
   try {
     await request("/api/auth/logout", { method: "POST" });
     await refreshMe();
-    showFeedback("You have been signed out.");
+    showFeedback(t("auth.signed_out"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
@@ -108,7 +107,7 @@ loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = loginForm.querySelector("button[type=submit]");
   const data = new FormData(loginForm);
-  setBusy(button, true, "Signing in…");
+  setBusy(button, true, t("auth.signing_in"));
   showFeedback("");
   try {
     await request("/api/auth/login", {
@@ -116,7 +115,7 @@ loginForm.addEventListener("submit", async (event) => {
       body: { email: data.get("email"), password: data.get("password") },
     });
     await refreshMe();
-    showFeedback("Welcome back. You are now signed in.");
+    showFeedback(t("auth.welcome_back"));
     const next = new URLSearchParams(window.location.search).get("next");
     if (next?.startsWith("/") && !next.startsWith("//")) {
       window.location.assign(next);
@@ -135,7 +134,7 @@ registerForm.addEventListener("submit", async (event) => {
   const button = registerForm.querySelector("button[type=submit]");
   const data = new FormData(registerForm);
   const email = data.get("email").trim();
-  setBusy(button, true, "Creating account…");
+  setBusy(button, true, t("auth.creating"));
   showFeedback("");
   try {
     await request("/api/auth/register", {
@@ -152,7 +151,7 @@ registerForm.addEventListener("submit", async (event) => {
     });
     registerForm.reset();
     document.querySelector("#login-email").value = email;
-    showFeedback("Your account is ready. Sign in with your new password.");
+    showFeedback(t("auth.account_ready"));
     window.location.hash = "login";
     document.querySelector("#login-password").focus();
   } catch (error) {
@@ -166,7 +165,7 @@ applicationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = applicationForm.querySelector("button[type=submit]");
   const data = new FormData(applicationForm);
-  setBusy(button, true, "Submitting…");
+  setBusy(button, true, t("application.submitting"));
   showFeedback("");
   try {
     await request("/api/admin-applications", {
@@ -178,8 +177,10 @@ applicationForm.addEventListener("submit", async (event) => {
       },
     });
     applicationForm.reset();
-    showFeedback("Your administrator application has been submitted.");
-    await loadApplications();
+    applicationForm.hidden = true;
+    applicationStatus.hidden = false;
+    accountCta.hidden = true;
+    showFeedback(t("application.submitted"));
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {

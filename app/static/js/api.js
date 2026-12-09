@@ -78,6 +78,25 @@ export function query(params) {
   return result ? `?${result}` : "";
 }
 
+let dictionary = {};
+try {
+  dictionary = JSON.parse(document.querySelector("#i18n-data")?.textContent || "{}");
+} catch (error) {
+  dictionary = {};
+}
+
+export const LOCALE = document.documentElement.lang || "en";
+
+export function t(key, values) {
+  let text = dictionary[key] || key;
+  if (values) {
+    for (const [name, value] of Object.entries(values)) {
+      text = text.replaceAll(`{${name}}`, String(value));
+    }
+  }
+  return text;
+}
+
 export function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -91,7 +110,7 @@ export function escapeHtml(value) {
 export function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat(LOCALE, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -102,15 +121,8 @@ export function formatTime(value) {
   return String(value ?? "").slice(0, 5);
 }
 
-export const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+export const WEEKDAYS = Array.from({ length: 7 }, (_, index) =>
+  t(`weekday.${index}`));
 
 export function setBusy(button, busy, busyLabel = "Working…") {
   if (busy) {
