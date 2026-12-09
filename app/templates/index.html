@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}{{ t('home.heading') }} &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('home.hero_title') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="landing-hero">
-  <p class="hero-kicker">{{ t('home.eyebrow') }}</p>
-  <h1>{{ t('home.heading') }}</h1>
-  <p class="hero-subtitle">{{ t('home.lead') }}</p>
-  <a class="hero-button" href="/classes">{{ t('home.find_class') }} {{ icon("arrow-right") }}</a>
+  <p class="hero-kicker">{{ t('home.hero_kicker') }}</p>
+  <h1>{{ t('home.hero_title') }}</h1>
+  <p class="hero-subtitle">{{ t('home.hero_subtitle') }}</p>
+  <a class="hero-button" href="/classes">{{ t('home.hero_cta') }} {{ icon("arrow-right") }}</a>
 </section>
 
-<dl class="stats-row" aria-label="{{ t('home.stats.label') }}">
+<dl class="stats-row" aria-label="{{ t('home.stats_label') }}">
   <div class="stat">
-    <dt>{{ t('home.stats.clubs') }}</dt>
+    <dt>{{ t('home.stats_clubs') }}</dt>
     <dd>{{ stats.clubs }}</dd>
   </div>
   <div class="stat">
-    <dt>{{ t('home.stats.members') }}</dt>
+    <dt>{{ t('home.stats_members') }}</dt>
     <dd>{{ stats.members }}</dd>
   </div>
   <div class="stat">
-    <dt>{{ t('home.stats.open') }}</dt>
-    <dd>{{ stats.open }}</dd>
+    <dt>{{ t('home.stats_meetings') }}</dt>
+    <dd>{{ stats.meetings }}</dd>
   </div>
 </dl>
 
@@ -32,37 +32,28 @@
       <h2 id="clubs-title">{{ t('home.clubs_title') }}</h2>
       <p class="muted">{{ t('home.clubs_lead') }}</p>
     </div>
-    <a class="clubs-more" href="/classes">{{ t('home.view_all') }} {{ icon("arrow-right") }}</a>
+    <a class="clubs-more" href="/classes">{{ t('home.clubs_more') }} {{ icon("arrow-right") }}</a>
   </div>
 
+  {% if clubs %}
   <div class="club-grid">
-    {% for item in clubs %}
-    {% set course = item.course %}
-    {% set meeting = item.meeting %}
-    <a class="club-card" href="/classes/{{ course.id }}" aria-label="{{ course.title }}">
-      <div class="club-card-head">
-        <h3>{{ course.title }}</h3>
-        {% if course.category %}<span class="club-badge">{{ course.category }}</span>{% endif %}
-      </div>
-      <ul class="club-details">
-        <li>
-          <span class="club-meta-label">{{ t('home.club_day') }}</span>
-          <span>{% if meeting %}{{ t('weekday.' ~ meeting.weekday) }}{% else %}—{% endif %}</span>
-        </li>
-        <li>
-          <span class="club-meta-label">{{ t('home.club_time') }}</span>
-          <span>{% if meeting %}{{ meeting.start_time.strftime('%H:%M') }}&ndash;{{ meeting.end_time.strftime('%H:%M') }}{% else %}—{% endif %}</span>
-        </li>
-        <li>
-          <span class="club-meta-label">{{ t('home.club_place') }}</span>
-          <span>{{ meeting.room if meeting and meeting.room else t('class_detail.room_tba') }}</span>
-        </li>
-      </ul>
+    {% for club in clubs %}
+    <a class="club-card club-card-popular" href="/classes/{{ club.id }}" aria-label="{{ localized(club.title, club.i18n, 'title') }}">
+      <h3>{{ localized(club.title, club.i18n, 'title') }}</h3>
+      <p class="club-instructor">{{ club.teacher_name }}</p>
+      <p class="club-members">
+        {% if club.capacity %}
+          {{ club.member_count }}/{{ club.capacity }} {{ t('admin.classes.spots') }}
+        {% else %}
+          {{ club.member_count }} {{ t('admin.classes.members') }}
+        {% endif %}
+      </p>
     </a>
-    {% else %}
-    <p class="muted">{{ t('classes.empty_catalogue') }}</p>
     {% endfor %}
   </div>
+  {% else %}
+  <div class="state" role="status">{{ t('home.clubs_empty') }}</div>
+  {% endif %}
 </section>
 
 <section class="section portal-section" aria-labelledby="start-title">
@@ -89,7 +80,7 @@
     <p class="muted">{{ t('home.news_lead') }}</p>
   </div>
   <div class="news-list" id="home-news" aria-live="polite">
-    <div class="state" role="status">{{ t('home.news_loading') }}</div>
+    <div class="state" role="status">{{ t('common.loading') }}</div>
   </div>
 </section>
 {% endblock %}

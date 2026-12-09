@@ -1,71 +1,130 @@
 {% extends "base.html" %}
 
-{% block title %}{{ t('auth.your_account') }} &middot; {{ site_name }}{% endblock %}
+{% block title %}Your account &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
-  <p class="eyebrow">{{ t('auth.eyebrow') }}</p>
-  <h1>{{ t('auth.welcome') }}</h1>
-  <p class="lead">{{ t('auth.welcome_lead') }}</p>
+  <p class="eyebrow">Account</p>
+  <h1>Welcome to your campus community</h1>
+  <p class="lead">Sign in to join classes, or create a student account to get started.</p>
 </section>
 
 <div id="auth-feedback" class="feedback" aria-live="polite"></div>
 
 <div id="auth-forms" class="auth-grid" hidden>
   <section class="panel" id="login" aria-labelledby="login-title">
-    <p class="eyebrow">{{ t('auth.returning') }}</p>
-    <h2 id="login-title">{{ t('auth.sign_in') }}</h2>
-    <form id="login-form" class="stack-form">
+    <p class="eyebrow">Returning student</p>
+    <h2 id="login-title">Sign in</h2>
+    <form id="login-form" class="stack-form" novalidate>
       <div class="field">
-        <label for="login-email">{{ t('auth.email') }}</label>
-        <input id="login-email" name="email" type="email" autocomplete="email" required>
+        <label for="login-identifier">Email or username</label>
+        <input id="login-identifier" name="identifier" autocomplete="username"
+               minlength="2" maxlength="255" required>
       </div>
-      <div class="field">
-        <label for="login-password">{{ t('auth.password') }}</label>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <div class="field field-password">
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password"
+               autocomplete="current-password" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
       </div>
-      <button class="btn btn-primary" type="submit">{{ t('auth.sign_in') }}</button>
+      <button class="btn btn-primary" type="submit">Sign in</button>
     </form>
   </section>
 
   <section class="panel" aria-labelledby="register-title">
-    <p class="eyebrow">{{ t('auth.new_here') }}</p>
-    <h2 id="register-title">{{ t('auth.create_title') }}</h2>
-    <form id="register-form" class="stack-form">
+    <p class="eyebrow">New here?</p>
+    <h2 id="register-title">Create an account</h2>
+    <form id="register-form" class="stack-form" novalidate>
       <div class="field">
-        <label for="register-name">{{ t('auth.full_name') }}</label>
+        <label for="register-name">Full name</label>
         <input id="register-name" name="full_name" autocomplete="name" minlength="2" maxlength="120" required>
       </div>
       <div class="field">
-        <label for="register-email">{{ t('auth.email') }}</label>
-        <input id="register-email" name="email" type="email" autocomplete="email" required>
+        <label for="register-username">Username <span class="optional">Optional</span></label>
+        <input id="register-username" name="username" minlength="3" maxlength="60"
+               pattern="[A-Za-z0-9_][A-Za-z0-9_-]*" autocomplete="username">
+        <small>Letters, digits, underscore and hyphen. 3–60 characters.</small>
       </div>
       <div class="field">
-        <label for="register-password">{{ t('auth.password') }}</label>
-        <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-        <small>{{ t('auth.password_hint') }}</small>
+        <label for="register-email">University email</label>
+        <input id="register-email" name="email" type="email" autocomplete="email" required>
+      </div>
+      <div class="field field-password">
+        <label for="register-password">Password</label>
+        <input id="register-password" name="password" type="password"
+               autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
+        <small>At least 8 characters.</small>
+      </div>
+      <div class="field field-password">
+        <label for="register-confirm">Confirm password</label>
+        <input id="register-confirm" name="confirm_password" type="password"
+               autocomplete="new-password" required>
+        <button type="button" class="password-toggle" data-password-toggle
+                aria-label="Show password" aria-pressed="false">
+          <span class="icon-eye-open" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="icon-eye-closed" aria-hidden="true" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </span>
+        </button>
       </div>
       <div class="form-grid">
         <div class="field">
-          <label for="register-number">{{ t('auth.student_number') }} <span class="optional">{{ t('auth.optional') }}</span></label>
+          <label for="register-number">Student number <span class="optional">Optional</span></label>
           <input id="register-number" name="student_number" maxlength="32">
         </div>
         <div class="field">
-          <label for="register-year">{{ t('auth.study_year') }} <span class="optional">{{ t('auth.optional') }}</span></label>
+          <label for="register-year">Study year <span class="optional">Optional</span></label>
           <input id="register-year" name="study_year" type="number" min="1" max="8">
         </div>
       </div>
       <div class="form-grid">
         <div class="field">
-          <label for="register-faculty">{{ t('auth.faculty') }} <span class="optional">{{ t('auth.optional') }}</span></label>
+          <label for="register-faculty">Faculty <span class="optional">Optional</span></label>
           <input id="register-faculty" name="faculty" maxlength="120">
         </div>
         <div class="field">
-          <label for="register-phone">{{ t('auth.phone') }} <span class="optional">{{ t('auth.optional') }}</span></label>
+          <label for="register-phone">Phone <span class="optional">Optional</span></label>
           <input id="register-phone" name="phone" type="tel" autocomplete="tel" maxlength="32">
         </div>
       </div>
-      <button class="btn btn-primary" type="submit">{{ t('auth.create') }}</button>
+      <button class="btn btn-primary" type="submit">Create account</button>
     </form>
   </section>
 </div>
@@ -73,49 +132,43 @@
 <section id="account" class="panel account-panel" aria-labelledby="account-title" hidden>
   <div class="panel-heading">
     <div>
-      <p class="eyebrow">{{ t('auth.signed_in') }}</p>
-      <h2 id="account-title">{{ t('auth.your_account') }}</h2>
+      <p class="eyebrow">Signed in</p>
+      <h2 id="account-title">Your account</h2>
     </div>
-    <button class="btn btn-ghost btn-sm" id="account-logout" type="button">{{ t('header.sign_out') }}</button>
+    <button class="btn btn-ghost btn-sm" id="account-logout" type="button">{{ t('auth.sign_out') }}</button>
   </div>
   <div id="account-details"></div>
-  <div id="account-cta" class="panel-heading" hidden>
-    <div>
-      <h3>{{ t('application.cta_title') }}</h3>
-      <p class="muted">{{ t('application.cta_body') }}</p>
-    </div>
-    <a class="btn btn-primary btn-sm" href="#admin-application">{{ t('application.apply') }}</a>
-  </div>
 </section>
 
 <section id="admin-application" class="panel section" aria-labelledby="application-title" hidden>
   <div class="section-head">
     <div>
-      <p class="eyebrow">{{ t('application.eyebrow') }}</p>
-      <h2 id="application-title">{{ t('application.title') }}</h2>
-      <p class="muted">{{ t('application.lead') }}</p>
+      <p class="eyebrow">Staff access</p>
+      <h2 id="application-title">Apply to become an administrator</h2>
+      <p class="muted">The main administrator reviews every application.</p>
     </div>
   </div>
   <form id="application-form" class="stack-form">
     <div class="form-grid">
       <div class="field">
-        <label for="application-position">{{ t('application.position') }}</label>
+        <label for="application-position">Requested position</label>
         <input id="application-position" name="requested_position" minlength="2" maxlength="120" required>
       </div>
       <div class="field">
-        <label for="application-department">{{ t('auth.department') }} <span class="optional">{{ t('auth.optional') }}</span></label>
+        <label for="application-department">Department <span class="optional">Optional</span></label>
         <input id="application-department" name="department" maxlength="120">
       </div>
     </div>
     <div class="field">
-      <label for="application-motivation">{{ t('application.motivation') }}</label>
+      <label for="application-motivation">Motivation</label>
       <textarea id="application-motivation" name="motivation" rows="5" minlength="10" maxlength="2000" required></textarea>
     </div>
-    <button class="btn btn-primary" type="submit">{{ t('application.submit') }}</button>
+    <button class="btn btn-primary" type="submit">Submit application</button>
   </form>
-  <p id="application-status" class="muted" aria-live="polite" hidden>
-    {{ t('application.submitted_note') }}
-  </p>
+  <div class="subsection">
+    <h3>Application history</h3>
+    <div id="application-history" aria-live="polite"></div>
+  </div>
 </section>
 {% endblock %}
 

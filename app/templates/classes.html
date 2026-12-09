@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 
-{% block title %}{{ t('classes.heading') }} &middot; {{ site_name }}{% endblock %}
+{% block title %}{{ t('classes.meta_title') }} &middot; {{ site_name }}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
-  <p class="eyebrow">{{ t('classes.eyebrow') }}</p>
+  <p class="eyebrow">{{ t('classes.heading') }}</p>
   <h1>{{ t('classes.heading') }}</h1>
-  <p class="lead">{{ t('classes.lead') }}</p>
+  <p class="lead">{{ t('classes.search_label') }} — {{ t('classes.search_placeholder') }}</p>
 </section>
 
 <form id="class-filters" class="filter-bar" role="search">
@@ -16,36 +16,36 @@
     <input id="class-query" name="q" type="search" placeholder="{{ t('classes.search_placeholder') }}">
   </div>
   <div class="field">
-    <label for="class-category">{{ t('classes.category') }}</label>
+    <label for="class-category">{{ t('classes.category_label') }}</label>
     <select id="class-category" name="category">
-      <option value="">{{ t('classes.all_categories') }}</option>
+      <option value="">{{ t('js.classes.all_categories') }}</option>
     </select>
   </div>
   <div class="field">
-    <label for="class-weekday">{{ t('classes.meeting_day') }}</label>
+    <label for="class-weekday">{{ t('classes.weekday_label') }}</label>
     <select id="class-weekday" name="weekday">
       <option value="">{{ t('classes.any_day') }}</option>
-      <option value="0">{{ t('weekday.0') }}</option>
-      <option value="1">{{ t('weekday.1') }}</option>
-      <option value="2">{{ t('weekday.2') }}</option>
-      <option value="3">{{ t('weekday.3') }}</option>
-      <option value="4">{{ t('weekday.4') }}</option>
-      <option value="5">{{ t('weekday.5') }}</option>
-      <option value="6">{{ t('weekday.6') }}</option>
+      <option value="0">{{ t('weekday.monday') }}</option>
+      <option value="1">{{ t('weekday.tuesday') }}</option>
+      <option value="2">{{ t('weekday.wednesday') }}</option>
+      <option value="3">{{ t('weekday.thursday') }}</option>
+      <option value="4">{{ t('weekday.friday') }}</option>
+      <option value="5">{{ t('weekday.saturday') }}</option>
+      <option value="6">{{ t('weekday.sunday') }}</option>
     </select>
   </div>
   <div class="field" id="class-status-field" hidden>
-    <label for="class-status">{{ t('classes.status') }}</label>
+    <label for="class-status">{{ t('classes.status_label') }}</label>
     <select id="class-status" name="status">
       <option value="">{{ t('classes.all_statuses') }}</option>
-      <option value="published">{{ t('status.published') }}</option>
-      <option value="draft">{{ t('status.draft') }}</option>
-      <option value="archived">{{ t('status.archived') }}</option>
+      <option value="published">{{ t('classes.status_published') }}</option>
+      <option value="draft">{{ t('classes.status_draft') }}</option>
+      <option value="archived">{{ t('classes.status_archived') }}</option>
     </select>
   </div>
   <div class="filter-actions">
-    <button class="btn btn-primary" type="submit">{{ t('classes.search') }}</button>
-    <button class="btn btn-ghost" id="clear-filters" type="button">{{ t('classes.clear') }}</button>
+    <button class="btn btn-primary" type="submit">{{ t('classes.search_label') }}</button>
+    <button class="btn btn-ghost" id="clear-filters" type="button">{{ t('classes.clear_search') }}</button>
   </div>
 </form>
 
@@ -53,7 +53,7 @@
   <p id="class-count" class="muted" aria-live="polite"></p>
 </div>
 <div id="class-results" class="catalogue-grid" aria-live="polite">
-  <div class="state" role="status">{{ t('classes.loading') }}</div>
+  <div class="state" role="status">{{ t('js.classes.loading') }}</div>
 </div>
 {% endblock %}
 

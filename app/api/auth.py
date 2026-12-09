@@ -25,7 +25,13 @@ def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)) ->
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists",
         ) from exc
-
+    except services.ServiceError as exc:
+        if "Username already taken" in str(exc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This username is already taken",
+            ) from exc
+        raise
 
 @router.post("/login", response_model=schemas.UserOut)
 def login(
@@ -33,11 +39,11 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ) -> User:
-    user = services.authenticate(db, str(payload.email), payload.password)
+    user = services.authenticate(db, str(payload.identifier), payload.password)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+            detail="Invalid email/username or password",
         )
 
     token, expires_at = services.create_session(db, user)

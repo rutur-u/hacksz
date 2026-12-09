@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="smbuclubs">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5f2f4"/>
+      <stop offset="1" stop-color="#e8e2e6"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <!-- Centered brand text only -->
+  <g text-anchor="middle" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="320" y="185" font-size="48" font-weight="700" fill="#2b2b2f" letter-spacing="-0.5">smbu<tspan fill="#a26283">clubs</tspan></text>
+  </g>
+</svg>

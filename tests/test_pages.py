@@ -13,18 +13,18 @@ client = TestClient(app)
 def test_home_page_renders() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert "Every extra class on campus" in response.text
+    assert "Every club on campus" in response.text
     assert "News &amp; updates" in response.text
-    for title in ("Register", "Find a class", "My classes", "Class administration"):
+    for title in ("Register", "Find a club", "My clubs", "Club administration"):
         assert f"<h3>{title}</h3>" in response.text, title
 
 
 def test_working_feature_pages_render() -> None:
     expected = {
         "/register": ("Create an account", "js/auth.js"),
-        "/classes": ("Find your next extra class", "js/classes.js"),
-        "/my-classes": ("My classes", "js/my-classes.js"),
-        "/admin": ("Class administration", "js/admin.js"),
+        "/classes": ("Find a club", "js/classes.js"),
+        "/my-classes": ("My clubs", "js/my-classes.js"),
+        "/admin": ("Club administration", "js/admin.js"),
     }
     for path, markers in expected.items():
         response = client.get(path)
@@ -38,7 +38,7 @@ def test_class_detail_page_renders() -> None:
     response = client.get("/classes/42")
     assert response.status_code == 200
     assert 'data-class-id="42"' in response.text
-    assert "Back to all classes" in response.text
+    assert "Return to the catalogue" in response.text
     assert "js/class-detail.js" in response.text
 
 
@@ -46,6 +46,12 @@ def test_staff_navigation_is_hidden_until_authorised() -> None:
     response = client.get("/")
     assert "data-staff-link hidden" in response.text
     assert "js/site.js" in response.text
+
+
+def test_healthz_responds_for_keep_alive() -> None:
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_stylesheet_is_served() -> None:

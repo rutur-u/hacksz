@@ -88,7 +88,9 @@ def list_news(
 
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     posts = db.scalars(
-        stmt.order_by(NewsPost.published_at.desc()).limit(limit).offset(offset)
+        stmt.order_by(NewsPost.pinned.desc(), NewsPost.published_at.desc())
+        .limit(limit)
+        .offset(offset)
     ).all()
     return schemas.NewsList(
         items=[schemas.NewsOut.model_validate(post) for post in posts],

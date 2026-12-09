@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ site_name }}{% endblock %}</title>
   <meta name="description" content="{{ t('site.description') }}">
+  <meta property="og:site_name" content="smbuclubs">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{% block og_title %}{{ t('site.og_title') }}{% endblock %}">
+  <meta property="og:description" content="{% block og_desc %}{{ t('site.og_desc') }}{% endblock %}">
+  <meta property="og:image" content="{{ url_for('static', path='images/og-preview.svg') }}">
+  <meta property="og:locale" content="{{ locale }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ url_for('static', path='images/og-preview.svg') }}">
   <link rel="icon" href="{{ url_for('static', path='images/smbu-favicon.ico') }}">
   <script>
     (function () {
@@ -41,7 +49,7 @@
         <span class="brand-name">smbu<span>clubs</span></span>
       </a>
 
-      <button class="nav-toggle" type="button" aria-label="{{ t('nav.toggle') }}"
+      <button class="nav-toggle" type="button" aria-label="打开导航菜单"
               aria-expanded="false" aria-controls="primary-nav" data-nav-toggle>
         <span class="nav-toggle-box" aria-hidden="true">
           <span></span><span></span><span></span>
@@ -56,6 +64,7 @@
            {% if item.key == "my_classes" %}data-user-link hidden{% endif %}
            {% if active == item.key %}aria-current="page"{% endif %}>{{ t(item.label) }}</a>
         {% endfor %}
+        <a href="/admin?tab=news" class="nav-link" data-admin-nav hidden>{{ t('nav.publish_news') }}</a>
       </nav>
 
       <div class="header-action">
@@ -70,15 +79,16 @@
              {% if language.code == locale %}aria-current="true"{% endif %}>{{ language.label }}</a>
           {% endfor %}
         </div>
-        <button class="theme-toggle" type="button" aria-label="{{ t('theme.toggle') }}"
+        <button class="theme-toggle" type="button" aria-label="切换深色模式"
                 aria-pressed="false" data-theme-toggle>
           <span class="theme-icon theme-icon-moon">{{ icon("moon") }}</span>
           <span class="theme-icon theme-icon-sun">{{ icon("sun") }}</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="/register#login" data-guest-action>{{ t('auth.sign_up') }}</a>
+        <a class="btn btn-ghost btn-sm" href="/register#login" data-guest-action>{{ t('auth.sign_in') }}</a>
+        <a class="btn btn-primary btn-sm" href="/register" data-guest-action>{{ t('auth.sign_up') }}</a>
         <div class="header-user" data-user-action hidden>
-          <a class="header-profile" href="/register#account" data-user-name>{{ t('header.account') }}</a>
-          <button class="btn btn-ghost btn-sm" type="button" data-logout>{{ t('header.sign_out') }}</button>
+          <a class="header-profile" href="/register#account" data-user-name>Account</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-logout>{{ t('auth.sign_out') }}</button>
         </div>
       </div>
     </div>
@@ -97,6 +107,10 @@
 
   <script id="i18n-data" type="application/json">{{ i18n_json | safe }}</script>
   <script type="module" src="{{ url_for('static', path='js/site.js') }}"></script>
+  {% if goatcounter_code %}
+  <script data-goatcounter="https://{{ goatcounter_code }}.goatcounter.com/count"
+          async src="https://gc.zgo.at/count.js"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

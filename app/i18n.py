@@ -35,35 +35,56 @@ def translate(locale: str, key: str, **values: object) -> str:
     return text.format(**values) if values else text
 
 
-FRONTEND_PREFIXES = (
-    "nav.",
-    "theme.",
-    "header.",
-    "status.",
-    "club_role.",
-    "role.",
-    "user_status.",
-    "weekday.",
-    "home.news_",
-    "home.stats.",
-    "home.clubs_",
-    "home.club_",
-    "classes.",
-    "class_detail.",
-    "my_classes.",
-    "auth.",
-    "application.",
+def localize_value(
+    base_value: str | None,
+    i18n_dict: dict | None,
+    locale: str,
+    field: str,
+    default_locale: str = "en",
+) -> str | None:
+    """Return the locale-specific version of a dynamic field.
+
+    Looks up ``i18n_dict[locale][field]`` first, then falls back through
+    ``i18n_dict[default_locale][field]`` and finally to ``base_value``.
+    Returns None only when *all* sources are missing or blank.
+    """
+    if i18n_dict:
+        for candidate_locale in (locale, default_locale):
+            try:
+                candidate = i18n_dict.get(candidate_locale, {}).get(field)
+            except AttributeError:
+                candidate = None
+            if candidate and str(candidate).strip():
+                return str(candidate)
+    return base_value
+
+
+def dictionary(locale: str) -> dict[str, str]:
+    """Whole translation map for a locale, English filling any missing key.
+
+    The frontend receives it as JSON so JavaScript-rendered text can be
+    translated with the same keys the templates use.
+    """
+    merged = dict(_load_locale(DEFAULT_LOCALE))
+    if locale != DEFAULT_LOCALE and locale in SUPPORTED_LOCALES:
+        merged.update(_load_locale(locale))
+    return merged
+
+
+FRONTEND_PREFIXES = ("js.", "common.", "status.", "weekday.", "month.")
+FRONTEND_EXCLUDED = (
+    "common.planned",
+    "common.planned_features",
+    "common.placeholder_note",
 )
-FRONTEND_KEYS = ("site.name", "home.view_all")
 
 
 def frontend_dictionary(locale: str) -> dict[str, str]:
-    """Strings the browser needs, with English as the fallback."""
-    merged = {**_load_locale(DEFAULT_LOCALE), **_load_locale(locale)}
+    """Subset of keys the JavaScript modules use, embedded in every page."""
     return {
         key: value
-        for key, value in merged.items()
-        if key.startswith(FRONTEND_PREFIXES) or key in FRONTEND_KEYS
+        for key, value in dictionary(locale).items()
+        if key.startswith(FRONTEND_PREFIXES) and key not in FRONTEND_EXCLUDED
     }
 
 

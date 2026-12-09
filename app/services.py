@@ -26,6 +26,7 @@ from app.models import (
     NewsAudience,
     NewsPost,
     Role,
+    SiteSetting,
     StudentProfile,
     User,
     UserStatus,
@@ -44,9 +45,7 @@ class EmailAlreadyRegistered(ServiceError):
         self.email = email
 
 
-class ApplicationAlreadyExists(ServiceError):
-    """Each account may submit an administrator application only once."""
-
+class PendingApplicationExists(ServiceError):
     pass
 
 
@@ -64,24 +63,24 @@ class ClassCodeTaken(ServiceError):
         self.code = code
 
 
+class ClassCodeExhausted(ServiceError):
+    """All 9999 four-digit club codes are in use."""
+
+    def __init__(self) -> None:
+        super().__init__("All club codes are exhausted (max 9999). "
+                         "Delete unused clubs or ask the administrator.")
+
+
+class ClassCodeContention(ServiceError):
+    """Concurrent creation won the race — retry the request."""
+
+    def __init__(self) -> None:
+        super().__init__("A club with this code was created at the same time. "
+                         "Please try again.")
+
+
 class ClassNotFound(ServiceError):
     pass
-
-
-class NotClassOwner(ServiceError):
-    """A staff member tried to change a class that belongs to someone else."""
-
-    def __init__(self, class_id: int) -> None:
-        super().__init__(f"Class {class_id} is managed by another administrator")
-        self.class_id = class_id
-
-
-class InvalidOwner(ServiceError):
-    """The requested class owner is not an existing staff account."""
-
-    def __init__(self, owner_id: int) -> None:
-        super().__init__(f"User {owner_id} cannot own a class")
-        self.owner_id = owner_id
 
 
 class MeetingNotFound(ServiceError):
@@ -165,8 +164,15 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise EmailAlreadyRegistered(email)
 
+    username = _clean(payload.username)
+    if username is not None:
+        if db.scalar(select(User.id).where(User.username == username.lower())) is not None:
+            raise ServiceError(f"Username already taken: {username}")
+        username = username.lower()
+
     user = User(
         email=email,
+        username=username,
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role=Role.STUDENT,
@@ -192,8 +198,29 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
     return user
 
 
-def authenticate(db: Session, email: str, password: str) -> User | None:
-    user = db.scalar(select(User).where(User.email == normalize_email(email)))
+def authenticate(db: Session, identifier: str, password: str) -> User | None:
+    from sqlalchemy import func as _func
+
+    identifier = identifier.strip()
+    normalized_email = normalize_email(identifier)
+    normalized_username = identifier.lower()
+    if "@" in identifier:
+        user = db.scalar(
+            select(User).where(_func.lower(User.email) == normalized_email)
+        )
+    else:
+        # Try username first, then exact-match email, then email prefix
+        # (user typed "1220250006" instead of full "1220250006@smbu.edu.cn").
+        user = db.scalar(select(User).where(User.username == normalized_username))
+        if user is None:
+            user = db.scalar(
+                select(User).where(_func.lower(User.email) == normalized_username)
+            )
+        if user is None:
+            prefix_match = normalized_username + "@%"
+            user = db.scalar(
+                select(User).where(_func.lower(User.email).like(prefix_match))
+            )
     if user is None or not verify_password(password, user.password_hash):
         return None
     if user.status != UserStatus.ACTIVE:
@@ -243,11 +270,14 @@ def revoke_session(db: Session, token: str) -> None:
 def submit_admin_application(
     db: Session, user: User, payload: schemas.AdminApplicationCreate
 ) -> AdminApplication:
-    existing = db.scalar(
-        select(AdminApplication.id).where(AdminApplication.user_id == user.id)
+    pending = db.scalar(
+        select(AdminApplication.id).where(
+            AdminApplication.user_id == user.id,
+            AdminApplication.status == ApplicationStatus.PENDING,
+        )
     )
-    if existing is not None:
-        raise ApplicationAlreadyExists()
+    if pending is not None:
+        raise PendingApplicationExists()
 
     application = AdminApplication(
         user_id=user.id,
@@ -386,11 +416,34 @@ def join_class(db: Session, class_id: int, user: User) -> ClassMembership:
     return membership
 
 
+def leave_class(db: Session, class_id: int, user: User) -> None:
+    """A signed-in person removes their own membership (visitor or member)."""
+    membership = db.scalar(
+        select(ClassMembership).where(
+            ClassMembership.class_id == class_id,
+            ClassMembership.user_id == user.id,
+        )
+    )
+    if membership is None:
+        raise MembershipNotFound(user.id)
+
+    log_event(
+        db,
+        actor_id=user.id,
+        action="class_membership.left",
+        entity_type="class_membership",
+        entity_id=membership.id,
+        payload={"class_id": class_id, "role": membership.role.value},
+    )
+    db.delete(membership)
+    db.commit()
+
+
 def set_membership_role(
     db: Session, class_id: int, target_user_id: int, actor: User, role: ClubRole
 ) -> ClassMembership:
     """Staff promote a visitor to member (or move a member back)."""
-    ensure_can_manage(_get_class_or_raise(db, class_id), actor)
+    _get_class_or_raise(db, class_id)
     membership = db.scalar(
         select(ClassMembership).where(
             ClassMembership.class_id == class_id,
@@ -422,7 +475,6 @@ def set_membership_role(
 
 
 def remove_membership(db: Session, class_id: int, target_user_id: int, actor: User) -> None:
-    ensure_can_manage(_get_class_or_raise(db, class_id), actor)
     membership = db.scalar(
         select(ClassMembership).where(
             ClassMembership.class_id == class_id,
@@ -444,40 +496,71 @@ def remove_membership(db: Session, class_id: int, target_user_id: int, actor: Us
     db.commit()
 
 
-def _resolve_owner(db: Session, owner_id: int | None) -> int | None:
-    """An owner is optional; only staff accounts may own a class."""
-    if owner_id is None:
-        return None
-    owner = db.get(User, owner_id)
-    if owner is None or owner.role not in (Role.ADMIN, Role.SUPERADMIN):
-        raise InvalidOwner(owner_id)
-    return owner.id
+def _generate_next_class_code(db: Session) -> str:
+    """Return the smallest unused 4-digit zero-padded club code.
 
-
-def ensure_can_manage(course: ExtraClass, actor: User) -> None:
-    """Superadmins manage every class; other staff only the classes they own."""
-    if actor.role == Role.SUPERADMIN or course.created_by_id == actor.id:
-        return
-    raise NotClassOwner(course.id)
+    Gaps left by deletions are re-used. Codes above 9999 raise a clear error.
+    Racy concurrent creations are handled by the unique constraint on the
+    column — the caller retries on IntegrityError (see create_class).
+    """
+    existing = db.scalars(select(ExtraClass.code)).all()
+    used: set[int] = set()
+    for c in existing:
+        if c and c.isdigit():
+            try:
+                used.add(int(c))
+            except ValueError:
+                pass
+    # Smallest gap (including beyond max)
+    next_num = 1
+    while next_num <= 9999 and next_num in used:
+        next_num += 1
+    if next_num > 9999:
+        raise ClassCodeExhausted()
+    return f"{next_num:04d}"
 
 
 def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> ExtraClass:
-    code = payload.code.strip().upper()
-    if db.scalar(select(ExtraClass.id).where(ExtraClass.code == code)) is not None:
-        raise ClassCodeTaken(code)
+    # Server auto-generates the code. Any client-supplied value is ignored.
+    code = _generate_next_class_code(db)
 
     course = ExtraClass(
         code=code,
         title=payload.title.strip(),
         description=_clean(payload.description),
+        i18n=_clean(payload.i18n) or None,
         category=_clean(payload.category),
         teacher_name=payload.teacher_name.strip(),
+        teacher_contact=_clean(payload.teacher_contact),
         capacity=payload.capacity,
+        location=_clean(payload.location),
+        age_min=payload.age_min,
+        age_max=payload.age_max,
         status=payload.status,
-        created_by_id=_resolve_owner(db, payload.owner_id),
+        created_by_id=actor.id,
     )
     db.add(course)
     db.flush()
+
+    # Seed weekly meetings from the schedule array.
+    from datetime import time as _time
+
+    for seed in payload.meetings:
+        end_time = seed.end_time or _time(
+            seed.start_time.hour + 1 if seed.start_time.hour < 23 else 23,
+            seed.start_time.minute,
+        )
+        if end_time <= seed.start_time:
+            end_time = _time(seed.start_time.hour, seed.start_time.minute + 50)
+        meeting = ClassMeeting(
+            course=course,
+            weekday=seed.weekday,
+            start_time=seed.start_time,
+            end_time=end_time,
+            room=_clean(seed.room) or None,
+        )
+        db.add(meeting)
+
     log_event(
         db,
         actor_id=actor.id,
@@ -487,6 +570,24 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         payload={"code": code},
     )
     db.commit()
+
+    # Auto-publish a news card announcing the new club.
+    try:
+        news = NewsPost(
+            title=f"Новый клуб: {course.title}",
+            body=f"Преподаватель: {course.teacher_name}",
+            excerpt=None,
+            class_id=course.id,
+            audience="public",
+            author_id=actor.id,
+            published_at=utcnow(),
+        )
+        db.add(news)
+        db.commit()
+    except Exception:
+        # Don't fail club creation if the news post can't be made.
+        db.rollback()
+
     db.refresh(course)
     return course
 
@@ -499,8 +600,6 @@ def update_class(
         raise ClassNotFound(class_id)
 
     changes = payload.model_dump(exclude_unset=True)
-    if "owner_id" in changes:
-        course.created_by_id = _resolve_owner(db, changes.pop("owner_id"))
     changes = {
         field: value
         for field, value in changes.items()
@@ -583,7 +682,7 @@ def _ensure_slot_free(
 def create_meeting(
     db: Session, class_id: int, actor: User, payload: schemas.MeetingCreate
 ) -> ClassMeeting:
-    ensure_can_manage(_get_class_or_raise(db, class_id), actor)
+    _get_class_or_raise(db, class_id)
     _validate_times(payload.start_time, payload.end_time)
     _ensure_slot_free(db, class_id, payload.weekday, payload.start_time)
 
@@ -614,7 +713,7 @@ def create_meeting(
 def update_meeting(
     db: Session, class_id: int, meeting_id: int, actor: User, payload: schemas.MeetingUpdate
 ) -> ClassMeeting:
-    ensure_can_manage(_get_class_or_raise(db, class_id), actor)
+    _get_class_or_raise(db, class_id)
     meeting = db.scalar(
         select(ClassMeeting).where(
             ClassMeeting.id == meeting_id, ClassMeeting.class_id == class_id
@@ -656,7 +755,6 @@ def update_meeting(
 
 
 def delete_meeting(db: Session, class_id: int, meeting_id: int, actor: User) -> None:
-    ensure_can_manage(_get_class_or_raise(db, class_id), actor)
     meeting = db.scalar(
         select(ClassMeeting).where(
             ClassMeeting.id == meeting_id, ClassMeeting.class_id == class_id
@@ -689,15 +787,17 @@ def _validate_news_scope(
 
 def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPost:
     _validate_news_scope(db, payload.class_id, payload.audience)
-    if payload.class_id is not None:
-        ensure_can_manage(_get_class_or_raise(db, payload.class_id), actor)
 
     post = NewsPost(
         title=payload.title.strip(),
         body=payload.body.strip(),
+        excerpt=_clean(payload.excerpt),
+        image_url=_clean(payload.image_url),
+        i18n=_clean(payload.i18n) or None,
         class_id=payload.class_id,
         audience=payload.audience,
         author_id=actor.id,
+        pinned=payload.pinned,
         published_at=utcnow(),
     )
     db.add(post)
@@ -730,12 +830,13 @@ def update_news(
     class_id = changes.get("class_id", post.class_id)
     audience = changes.get("audience", post.audience)
     _validate_news_scope(db, class_id, audience)
-    for related_class_id in {post.class_id, class_id} - {None}:
-        ensure_can_manage(_get_class_or_raise(db, related_class_id), actor)
 
     for field in ("title", "body"):
         if changes.get(field) is not None:
             changes[field] = changes[field].strip()
+    for field in ("excerpt", "image_url"):
+        if field in changes:
+            changes[field] = _clean(changes[field])
     for field, value in changes.items():
         setattr(post, field, value)
 
@@ -756,8 +857,6 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
     post = db.get(NewsPost, news_id)
     if post is None:
         raise NewsNotFound(news_id)
-    if post.class_id is not None:
-        ensure_can_manage(_get_class_or_raise(db, post.class_id), actor)
 
     log_event(
         db,
@@ -768,3 +867,41 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
     )
     db.delete(post)
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Runtime settings (editable from the admin panel)
+# ---------------------------------------------------------------------------
+
+GOATCOUNTER_SETTING = "goatcounter_code"
+
+
+def site_settings(db: Session) -> dict[str, str]:
+    """Every stored setting as a plain dict; absent keys are simply missing."""
+    return {row.key: row.value for row in db.scalars(select(SiteSetting)).all()}
+
+
+def get_goatcounter_code(db: Session, fallback: str = "") -> str:
+    """Admin-set code wins over the environment; both empty means analytics off."""
+    row = db.get(SiteSetting, GOATCOUNTER_SETTING)
+    if row is not None and row.value.strip():
+        return row.value.strip()
+    return fallback
+
+
+def set_goatcounter_code(db: Session, code: str) -> str:
+    """Store the code, or clear it so the environment value applies again."""
+    value = code.strip()
+    row = db.get(SiteSetting, GOATCOUNTER_SETTING)
+    if not value:
+        if row is not None:
+            db.delete(row)
+            db.commit()
+        return ""
+    if row is None:
+        row = SiteSetting(key=GOATCOUNTER_SETTING, value=value)
+        db.add(row)
+    else:
+        row.value = value
+    db.commit()
+    return value

@@ -1,12 +1,15 @@
 import {
   WEEKDAYS,
   escapeHtml,
+  formatStatus,
   formatTime,
   getMe,
+  localizeList,
   query,
   request,
   state,
   t,
+  tf,
 } from "./api.js";
 
 const form = document.querySelector("#class-filters");
@@ -49,25 +52,26 @@ function classCard(course) {
         </div>
         ${course.category ? categoryBadge(course.category) : ""}
       </div>
-      <p class="catalogue-teacher">${t("classes.led_by", { name: escapeHtml(course.teacher_name) })}</p>
+      <p class="catalogue-teacher">${escapeHtml(tf("js.classes.led_by", { name: course.teacher_name }))}</p>
       ${course.description ? `<p class="catalogue-description">${escapeHtml(course.description)}</p>` : ""}
       <ul class="meeting-summary">
         ${meetings.length
-          ? meetings.map((meeting) => `<li>${escapeHtml(meetingText(meeting))}${meeting.audience === "members" ? ` · ${t("classes.members_only")}` : ""}</li>`).join("")
-          : `<li>${t("classes.no_visible_slots")}</li>`}
+          ? meetings.map((meeting) => `<li>${escapeHtml(meetingText(meeting))}${meeting.audience === "members" ? ` · ${escapeHtml(t("common.members_only"))}` : ""}</li>`).join("")
+          : `<li>${escapeHtml(t("js.classes.no_meetings"))}</li>`}
       </ul>
+      ${course.location ? `<p class="catalogue-location"><span class="catalogue-location-label">${escapeHtml(t("js.classes.location"))}</span> ${escapeHtml(course.location)}</p>` : ""}
       <div class="catalogue-card-foot">
-        <span class="pill pill-${escapeHtml(course.status)}">${t(`status.${course.status}`)}</span>
-        <span class="muted">${course.capacity ? t("classes.capacity", { count: course.capacity }) : t("classes.open_capacity")}</span>
-        <a class="card-more" href="/classes/${course.id}">${t("classes.view")} <span aria-hidden="true">→</span></a>
+        <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(formatStatus(course.status))}</span>
+        <span class="muted">${course.capacity ? escapeHtml(tf("js.classes.capacity", { count: course.capacity })) : escapeHtml(t("js.classes.open_capacity"))}</span>
+        <a class="card-more" href="/classes/${course.id}">${escapeHtml(t("js.classes.sign_up"))} <span aria-hidden="true">→</span></a>
       </div>
     </article>`;
 }
 
 function emptyState() {
   return `<div class="state state-empty" role="status">
-    <p>${t("classes.empty")}</p>
-    <button class="btn btn-ghost btn-sm" type="button" data-clear-filters>${t("classes.clear")}</button>
+    <p>${escapeHtml(t("js.classes.empty"))}</p>
+    <button class="btn btn-ghost btn-sm" type="button" data-clear-filters>${escapeHtml(t("js.classes.clear"))}</button>
   </div>`;
 }
 
@@ -83,7 +87,7 @@ function syncUrl() {
 
 function populateCategories(selected) {
   const categories = [...new Set(catalogue.map((item) => item.category).filter(Boolean))].sort();
-  categoryInput.innerHTML = `<option value="">${t("classes.all_categories")}</option>${categories.map((category) =>
+  categoryInput.innerHTML = `<option value="">${escapeHtml(t("js.classes.all_categories"))}</option>${categories.map((category) =>
     `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}`;
   categoryInput.value = selected;
 }
@@ -125,14 +129,12 @@ function render() {
     .sort((a, b) => a.score - b.score || a.index - b.index)
     .map((entry) => entry.course);
 
+  const countLabel = items.length === 1
+    ? tf("js.classes.found_one", { count: items.length })
+    : tf("js.classes.found_many", { count: items.length });
   count.textContent = weekday === ""
-    ? t(items.length === 1 ? "classes.found_one" : "classes.found_many", {
-        count: items.length,
-      })
-    : t("classes.meet_on", {
-        count: items.length,
-        day: WEEKDAYS[Number(weekday)],
-      });
+    ? countLabel
+    : tf("js.classes.meet_on", { count: items.length, day: WEEKDAYS[Number(weekday)] });
   results.innerHTML = items.length
     ? items.map(classCard).join("")
     : emptyState();
@@ -141,12 +143,12 @@ function render() {
 
 async function loadCatalogue(selectedCategory = "") {
   const sequence = ++loadSequence;
-  results.innerHTML = state(t("classes.loading"));
+  results.innerHTML = state(t("js.classes.loading"));
   count.textContent = "";
   try {
     const data = await request("/api/classes?limit=100");
     if (sequence !== loadSequence) return;
-    catalogue = data.items;
+    catalogue = localizeList(data.items);
     populateCategories(selectedCategory);
     render();
   } catch (error) {

@@ -16,4 +16,6 @@ COPY app ./app
 EXPOSE 8000
 
 # Migrations run on every boot; they are idempotent. One worker only: SQLite.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# `python -m uvicorn` avoids PATH issues with pip-installed console scripts
+# in the slim Python image. PORT is provided by Render at runtime.
+CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

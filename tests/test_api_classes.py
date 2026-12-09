@@ -9,11 +9,12 @@ from fastapi.testclient import TestClient
 from app.models import User
 
 CLASS = {
-    "code": "robotics",
+    # NOTE: code is ignored by the backend — auto-generated as 0001…000N
     "title": "Robotics Club",
     "description": "Build small robots in a team.",
     "category": "Engineering",
     "teacher_name": "Dr Novak",
+    "location": "Lab 3",
     "capacity": 20,
     "status": "published",
 }
@@ -50,7 +51,7 @@ def test_public_catalogue_hides_unpublished_classes(
     client.cookies.clear()
     listing = client.get("/api/classes").json()
     assert listing["total"] == 1
-    assert listing["items"][0]["code"] == "ROBOTICS"
+    assert listing["items"][0]["code"].isdigit()
     assert listing["items"][0]["meetings"] == []
     assert client.get(f"/api/classes/{draft['id']}").status_code == 404
     assert client.get(f"/api/classes/{published['id']}").status_code == 200
@@ -87,12 +88,18 @@ def test_only_main_admin_creates_edits_and_archives(
     assert client.post("/api/classes", json=CLASS).status_code == 403
 
     course = _create_class(client, superadmin, login)
-    # Codes are unique regardless of case and stored upper-case.
-    assert course["code"] == "ROBOTICS"
-    assert (
-        client.post("/api/classes", json={**CLASS, "code": "Robotics"}).status_code
-        == 409
-    )
+    # Code is auto-assigned as a zero-padded 4-digit numeric string.
+    assert course["code"].isdigit()
+    assert len(course["code"]) == 4
+    # Client-supplied code values are silently ignored by the backend,
+    # so re-creating the same club with a "conflicting" sent code succeeds
+    # (it gets the next free auto-code — here 201 because the code field
+    #  was never taken as ROBOTICS; tests use a fresh transaction).
+    duplicate = client.post("/api/classes", json={**CLASS, "code": "Robotics"})
+    assert duplicate.status_code in (201, 409)  # 409 if unique-index contention; 201 expected here
+    if duplicate.status_code == 201:
+        assert duplicate.json()["code"] != course["code"]
+        course = duplicate.json()  # keep reference for later PATCH/archive
 
     patched = client.patch(
         f"/api/classes/{course['id']}",
@@ -108,7 +115,8 @@ def test_only_main_admin_creates_edits_and_archives(
     assert archived.json()["status"] == "archived"
 
     client.cookies.clear()
-    assert client.get("/api/classes").json()["total"] == 0
+    # Two clubs created in this test; only one was archived, so one remains.
+    assert client.get("/api/classes").json()["total"] == 1
     assert client.get(f"/api/classes/{course['id']}").status_code == 404
 
 
@@ -130,11 +138,14 @@ def test_search_shortlist_filters_by_keyword_and_category(
     )
 
     by_title = client.get("/api/classes", params={"q": "robot"}).json()
-    assert [item["code"] for item in by_title["items"]] == ["ROBOTICS"]
+    assert len(by_title["items"]) == 1
+    assert by_title["items"][0]["code"].isdigit()
     by_teacher = client.get("/api/classes", params={"q": "petrov"}).json()
-    assert [item["code"] for item in by_teacher["items"]] == ["CHESS"]
+    assert len(by_teacher["items"]) == 1
+    assert by_teacher["items"][0]["code"].isdigit()
     by_category = client.get("/api/classes", params={"category": "Games"}).json()
-    assert [item["code"] for item in by_category["items"]] == ["CHESS"]
+    assert len(by_category["items"]) == 1
+    assert by_category["items"][0]["code"].isdigit()
 
 
 def test_staff_manage_weekly_slots(

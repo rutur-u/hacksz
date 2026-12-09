@@ -1,4 +1,4 @@
-"""Registration, login and access-control tests for the account API."""
+﻿"""Registration, login and access-control tests for the account API."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def test_register_rejects_duplicate_email(
 
     response = client.post(
         "/api/auth/register",
-        json={"email": "ANNA@uni.edu", "password": "secret123", "full_name": "Anna Again"},
+        json={"email": "anna@uni.edu", "password": "secret123", "full_name": "Anna Again"},
     )
 
     assert response.status_code == 409
@@ -54,7 +54,7 @@ def test_login_me_logout_cycle(
     register(email="anna@uni.edu", password="secret123", student_number="202600123")
 
     response = client.post(
-        "/api/auth/login", json={"email": "anna@uni.edu", "password": "secret123"}
+        "/api/auth/login", json={"identifier": "anna@uni.edu", "password": "secret123"}
     )
     assert response.status_code == 200
     assert "httponly" in response.headers["set-cookie"].lower()
@@ -76,7 +76,7 @@ def test_login_rejects_wrong_password(
     register(email="anna@uni.edu", password="secret123")
 
     response = client.post(
-        "/api/auth/login", json={"email": "anna@uni.edu", "password": "wrong-password"}
+        "/api/auth/login", json={"identifier": "anna@uni.edu", "password": "wrong-password"}
     )
     assert response.status_code == 401
 
