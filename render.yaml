@@ -16,3 +16,9 @@ services:
         sync: false
       - key: SITE_URL
         value: https://campus-extra-classes.onrender.com
+      # Set once in the Render dashboard to create the first administrator,
+      # then delete BOOTSTRAP_ADMIN_PASSWORD. Leaving both empty creates nothing.
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

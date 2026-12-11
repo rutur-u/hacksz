@@ -310,7 +310,7 @@
   "admin.news.excerpt": "Краткое описание",
   "admin.news.excerpt_placeholder": "Короткое резюме для главной страницы",
   "admin.news.image_url": "Ссылка на изображение",
-  "admin.news.image_placeholder": "https://example.com/photo.jpg или /static/uploads/...",
+  "admin.news.image_placeholder": "https://example.com/photo.jpg или /media/...",
   "admin.news.upload": "Загрузить…",
   "admin.news.related_class": "Связанное клуб",
   "admin.news.related_class_optional": "Необязательно для общих новостей",

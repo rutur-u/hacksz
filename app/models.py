@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     JSON,
+    LargeBinary,
     String,
     Text,
     Time,
@@ -344,3 +345,25 @@ class SiteSetting(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(String(500), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class MediaAsset(Base):
+    """An uploaded image, stored in the database instead of on disk.
+
+    Render's filesystem is ephemeral, so files written under ``static/uploads``
+    are lost on every redeploy. Keeping the bytes here survives deploys and
+    behaves the same on SQLite and Postgres. ``token`` is the unguessable part
+    of the public URL and is stored verbatim, never derived from the filename.
+    """
+
+    __tablename__ = "media_assets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    content_type: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    uploaded_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

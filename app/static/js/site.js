@@ -14,10 +14,7 @@ const nav = document.querySelector("[data-nav]");
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   themeToggle?.setAttribute("aria-pressed", String(theme === "dark"));
-  themeToggle?.setAttribute(
-    "aria-label",
-    theme === "dark" ? "切换到浅色模式" : "切换到深色模式",
-  );
+  themeToggle?.setAttribute("aria-label", t("common.theme_toggle"));
 }
 
 applyTheme(document.documentElement.dataset.theme || "light");
@@ -36,14 +33,14 @@ function closeNav() {
   if (!nav || !navToggle) return;
   nav.classList.remove("is-open");
   navToggle.setAttribute("aria-expanded", "false");
-  navToggle.setAttribute("aria-label", "打开导航菜单");
+  navToggle.setAttribute("aria-label", t("common.nav_toggle"));
 }
 
 navToggle?.addEventListener("click", () => {
   if (!nav) return;
   const open = nav.classList.toggle("is-open");
   navToggle.setAttribute("aria-expanded", String(open));
-  navToggle.setAttribute("aria-label", open ? "关闭导航菜单" : "打开导航菜单");
+  navToggle.setAttribute("aria-label", t("common.nav_toggle"));
 });
 
 nav?.addEventListener("click", (event) => {

@@ -30,3 +30,15 @@ GOATCOUNTER_CODE = os.getenv("GOATCOUNTER_CODE", "").strip()
 
 # Public base URL of the deployed site, used for sitemap and OG absolute URLs.
 SITE_URL = os.getenv("SITE_URL", "https://campus-extra-classes.onrender.com").rstrip("/")
+
+# First administrator, created once on startup when both values are set.
+# Nothing is created when they are empty, so a real deployment never inherits
+# credentials that exist in the repository.
+BOOTSTRAP_ADMIN_EMAIL = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
+BOOTSTRAP_ADMIN_PASSWORD = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
+BOOTSTRAP_ADMIN_NAME = os.getenv("BOOTSTRAP_ADMIN_NAME", "Administrator").strip()
+
+# Demo clubs, news and demo accounts for local development and screenshots.
+# Off by default: production databases must not be filled by a redeploy.
+SEED_DEMO = os.getenv("SEED_DEMO", "0") == "1"
+SEED_DEMO_PASSWORD = os.getenv("SEED_DEMO_PASSWORD", "demo12345")

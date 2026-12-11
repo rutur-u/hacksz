@@ -27,6 +27,7 @@ Thumbs.db
 .env
 .env.*
 
-# User-uploaded news images (Render filesystem is ephemeral; keep the folder)
+# Legacy upload folder; new images live in the media_assets table
 app/static/uploads/*
 !app/static/uploads/.gitkeep
+

@@ -12,7 +12,8 @@ import json
 import re
 import time
 from collections import defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,9 +28,23 @@ from xml.sax.saxutils import escape as xml_escape
 
 from app import content, i18n, services
 from app.api import api_router
-from app.config import GOATCOUNTER_CODE, SITE_URL
+from app.config import (
+    BOOTSTRAP_ADMIN_EMAIL,
+    BOOTSTRAP_ADMIN_NAME,
+    BOOTSTRAP_ADMIN_PASSWORD,
+    GOATCOUNTER_CODE,
+    SEED_DEMO,
+    SEED_DEMO_PASSWORD,
+    SITE_URL,
+)
 from app.db import SessionLocal, get_db
-from app.models import ClassMeeting, ClassMembership, ClassStatus, ExtraClass
+from app.models import (
+    ClassMeeting,
+    ClassMembership,
+    ClassStatus,
+    ExtraClass,
+    MediaAsset,
+)
 from app.services import get_goatcounter_code
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -44,9 +59,225 @@ templates.env.globals.update(
 
 def _load_analytics_code(request: Request, db: Session = Depends(get_db)) -> None:
     """Resolve the GoatCounter code once per page; API calls skip the query."""
-    if request.url.path.startswith(("/api", "/static", "/healthz")):
+    if request.url.path.startswith(("/api", "/static", "/media", "/healthz")):
         return
     request.state.goatcounter_code = get_goatcounter_code(db, GOATCOUNTER_CODE)
+
+
+def _bootstrap_superadmin() -> None:
+    """Create the first administrator from environment variables, once.
+
+    Credentials never live in the repository: with the two variables unset this
+    is a no-op, so a deployment can never inherit a known password.
+    """
+    if not (BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD):
+        return
+
+    from app.models import Role, User, UserStatus
+    from app.security import hash_password
+
+    with SessionLocal() as db:
+        if db.scalar(select(User).where(User.email == BOOTSTRAP_ADMIN_EMAIL)):
+            return
+        db.add(
+            User(
+                email=BOOTSTRAP_ADMIN_EMAIL,
+                full_name=BOOTSTRAP_ADMIN_NAME or "Administrator",
+                password_hash=hash_password(BOOTSTRAP_ADMIN_PASSWORD),
+                role=Role.SUPERADMIN,
+                status=UserStatus.ACTIVE,
+            )
+        )
+        db.commit()
+
+
+def _seed_demo_content() -> None:
+    """Development only: demo accounts, sample clubs and launch news.
+
+    Runs only when ``SEED_DEMO=1``. Production keeps whatever real content
+    administrators created instead of being reset on every deploy.
+    """
+    from app.models import NewsPost, Role, User, UserStatus
+    from app.security import hash_password
+    from app.services import utcnow
+
+    with SessionLocal() as db:
+
+        def _ensure_user(
+            *, email: str, full_name: str, password: str, role: Role
+        ) -> User:
+            existing = db.scalar(select(User).where(User.email == email))
+            if existing is not None:
+                return existing
+            user = User(
+                email=email,
+                full_name=full_name,
+                password_hash=hash_password(password),
+                role=role,
+                status=UserStatus.ACTIVE,
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            return user
+
+        superadmin = _ensure_user(
+            email="demo.admin@smbuclubs.local",
+            full_name="Demo Administrator",
+            password=SEED_DEMO_PASSWORD,
+            role=Role.SUPERADMIN,
+        )
+        _ensure_user(
+            email="demo.student@smbuclubs.local",
+            full_name="Demo Student",
+            password=SEED_DEMO_PASSWORD,
+            role=Role.STUDENT,
+        )
+
+        def _ensure_club(
+            *,
+            code: str,
+            title: str,
+            category: str,
+            teacher: str,
+            location: str,
+            description: str,
+            i18n: dict,
+        ) -> None:
+            if db.scalar(select(ExtraClass).where(ExtraClass.code == code)):
+                return
+            db.add(
+                ExtraClass(
+                    code=code,
+                    title=title,
+                    description=description,
+                    category=category,
+                    teacher_name=teacher,
+                    capacity=30,
+                    location=location,
+                    status=ClassStatus.PUBLISHED,
+                    created_by_id=superadmin.id,
+                    i18n=i18n,
+                )
+            )
+            db.commit()
+
+        _ensure_club(
+            code="0001",
+            title="Volleyball",
+            category="Sports",
+            teacher="Coach Anna Sergeevna",
+            location="Gym A, Building 2",
+            description="Weekly volleyball practice. Beginners welcome.",
+            i18n={
+                "ru": {"title": "Волейбол", "description": "Еженедельные тренировки."},
+                "zh": {"title": "排球", "description": "每周训练，欢迎初学者。"},
+            },
+        )
+        _ensure_club(
+            code="0002",
+            title="Debate Club",
+            category="Academic",
+            teacher="Dr. Viktor Petrov",
+            location="Auditorium B, Main Building",
+            description="Public speaking, argumentation and logic skills.",
+            i18n={
+                "ru": {"title": "Клуб дебатов", "description": "Ораторское искусство."},
+                "zh": {"title": "辩论社", "description": "演讲与逻辑训练。"},
+            },
+        )
+        _ensure_club(
+            code="0003",
+            title="Robotics",
+            category="Engineering",
+            teacher="Engineer Dmitri Kozlov",
+            location="Lab 315, Engineering Wing",
+            description="Build robots with Arduino and Raspberry Pi.",
+            i18n={
+                "ru": {"title": "Робототехника", "description": "Сборка роботов."},
+                "zh": {"title": "机器人", "description": "Arduino 实战。"},
+            },
+        )
+
+        launch_title = "A new website has launched — smbuclubs"
+        if not db.scalar(select(NewsPost).where(NewsPost.title == launch_title)):
+            db.add(
+                NewsPost(
+                    title=launch_title,
+                    body=(
+                        "SMBU Clubs — a portal for Shenzhen MSU-BIT students and "
+                        "instructors to discover, join, and manage campus "
+                        "extra-curricular clubs. On the home page you can browse "
+                        "popular clubs, find clubs that match your interests, and "
+                        "sign up for a spot in one click. News from the "
+                        "administration keeps you up to date with upcoming events "
+                        "and new club openings."
+                    ),
+                    image_url="/static/images/news-placeholder.svg",
+                    i18n={
+                        "ru": {
+                            "title": "Запущен новый портал — smbuclubs",
+                            "body": (
+                                "SMBU Clubs — портал для студентов и преподавателей "
+                                "университета, где можно находить клубы и секции, "
+                                "записываться в них и управлять ими."
+                            ),
+                        },
+                        "zh": {
+                            "title": "新网站 smbuclubs 已上线",
+                            "body": (
+                                "SMBU Clubs 是深圳北理莫斯科大学的校园课外活动门户。"
+                                "学生可以发现和加入社团，教师和管理员可以创建和管理社团。"
+                            ),
+                        },
+                    },
+                    audience="public",
+                    pinned=True,
+                    published_at=utcnow(),
+                )
+            )
+            db.commit()
+
+        admin_title = "Registration for the spring semester is now open"
+        if not db.scalar(select(NewsPost).where(NewsPost.title == admin_title)):
+            db.add(
+                NewsPost(
+                    title=admin_title,
+                    body=(
+                        "Spring semester club registration has opened. Students can "
+                        "now sign up for extra-curricular activities through the home "
+                        "page or the Find a Club section. Instructors — do not forget "
+                        "to confirm your club's schedule before the start of classes."
+                    ),
+                    i18n={
+                        "ru": {
+                            "title": "Открыта регистрация на весенний семестр",
+                            "body": (
+                                "Регистрация на клубы весеннего семестра открыта. "
+                                "Записаться можно на главной странице или в разделе "
+                                "«Найти клуб»."
+                            ),
+                        },
+                        "zh": {
+                            "title": "春季学期注册已开放",
+                            "body": "春季学期社团注册已开放。",
+                        },
+                    },
+                    audience="public",
+                    pinned=False,
+                    published_at=utcnow(),
+                )
+            )
+            db.commit()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Prepare the first administrator and optional demo content, then serve."""
+    _bootstrap_superadmin()
+    if SEED_DEMO:
+        _seed_demo_content()
+    yield
 
 
 class UTF8JSONResponse(JSONResponse):
@@ -58,6 +289,7 @@ class UTF8JSONResponse(JSONResponse):
 app = FastAPI(
     title=content.SITE_NAME,
     version="0.1.0",
+    lifespan=lifespan,
     dependencies=[Depends(_load_analytics_code)],
     default_response_class=UTF8JSONResponse,
 )
@@ -75,173 +307,21 @@ async def invalid_class_owner(_: Request, exc: services.InvalidOwner) -> JSONRes
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
-# ---------------------------------------------------------------------------
-# Startup: ensure demo users, sample clubs and pinned launch news exist
-# ---------------------------------------------------------------------------
-@app.on_event("startup")
-def _ensure_seeded_content() -> None:
-    from app.db import SessionLocal
-    from app.models import (
-        ClassStatus, ExtraClass, NewsPost, Role, User, UserStatus,
+@app.get("/media/{token}", include_in_schema=False)
+def media_asset(token: str, db: Session = Depends(get_db)) -> Response:
+    """Serve an uploaded image from the database.
+
+    The token never changes for an asset, so the response is cacheable forever;
+    deleting a row is the only way to invalidate it.
+    """
+    asset = db.scalar(select(MediaAsset).where(MediaAsset.token == token))
+    if asset is None:
+        raise StarletteHTTPException(status_code=404, detail="Not found")
+    return Response(
+        content=asset.data,
+        media_type=asset.content_type,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
-    from app.security import hash_password
-    from app.services import utcnow
-
-    db = SessionLocal()
-    try:
-        # -- 1. Seed demo users (idempotent) ---------------------------------
-        def _ensure_user(
-            *, email: str, username: str | None, full_name: str,
-            password: str, role: Role,
-        ) -> User:
-            existing = db.scalar(select(User).where(User.email == email))
-            if existing is not None:
-                return existing
-            user = User(
-                email=email, username=username, full_name=full_name,
-                password_hash=hash_password(password), role=role,
-                status=UserStatus.ACTIVE,
-            )
-            db.add(user)
-            db.commit()
-            db.refresh(user)
-            return user
-
-        superadmin = _ensure_user(
-            email="1220250006@smbu.edu.cn",
-            username="mozal_arina",      # full name variant as stable username
-            full_name="Mozal Arina",
-            password="smbu2026admin",
-            role=Role.SUPERADMIN,
-        )
-        _ensure_user(
-            email="ivan.student@smbu.edu.cn",
-            username="ivan_student",
-            full_name="Ivan Student",
-            password="student1234",
-            role=Role.STUDENT,
-        )
-
-        # -- 2. Seed sample clubs (idempotent, 0001, 0002, ... auto codes) ---
-        def _ensure_club(*, code: str, title: str, category: str,
-                         teacher: str, location: str, description: str,
-                         i18n: dict) -> None:
-            if db.scalar(select(ExtraClass).where(ExtraClass.code == code)):
-                return
-            db.add(ExtraClass(
-                code=code, title=title, description=description,
-                category=category, teacher_name=teacher, capacity=30,
-                location=location, status=ClassStatus.PUBLISHED,
-                created_by_id=superadmin.id, i18n=i18n,
-            ))
-            db.commit()
-
-        _ensure_club(
-            code="0001",
-            title="Volleyball", category="Sports",
-            teacher="Coach Anna Sergeevna",
-            location="Gym A, Building 2",
-            description="Weekly volleyball practice. Beginners welcome.",
-            i18n={
-                "ru": {"title": "Волейбол", "description": "Еженедельные тренировки."},
-                "zh": {"title": "排球", "description": "每周训练，欢迎初学者。"},
-            },
-        )
-        _ensure_club(
-            code="0002",
-            title="Debate Club", category="Academic",
-            teacher="Dr. Viktor Petrov",
-            location="Auditorium B, Main Building",
-            description="Public speaking, argumentation and logic skills.",
-            i18n={
-                "ru": {"title": "Клуб дебатов", "description": "Ораторское искусство."},
-                "zh": {"title": "辩论社", "description": "演讲与逻辑训练。"},
-            },
-        )
-        _ensure_club(
-            code="0003",
-            title="Robotics", category="Engineering",
-            teacher="Engineer Dmitri Kozlov",
-            location="Lab 315, Engineering Wing",
-            description="Build robots with Arduino and Raspberry Pi.",
-            i18n={
-                "ru": {"title": "Робототехника", "description": "Сборка роботов."},
-                "zh": {"title": "机器人", "description": "Arduino 实战。"},
-            },
-        )
-
-        # -- 3. Seed pinned launch news ---------------------------------------
-        launch_title = "A new website has launched — smbuclubs"
-        if not db.scalar(select(NewsPost).where(NewsPost.title == launch_title)):
-            db.add(NewsPost(
-                title=launch_title,
-                body=(
-                    "SMBU Clubs — a portal for Shenzhen MSU-BIT students and "
-                    "instructors to discover, join, and manage campus extra-curricular "
-                    "clubs. On the home page you can browse popular clubs with the "
-                    "highest number of participants, find clubs that match your "
-                    "interests, and sign up for a spot in one click. News from the "
-                    "administration keeps you up to date with upcoming events and "
-                    "new club openings. Instructors and club administrators can "
-                    "create new clubs, manage memberships, and publish announcements."
-                ),
-                image_url="/static/images/news-placeholder.svg",
-                i18n={
-                    "ru": {
-                        "title": "Запущен новый портал — smbuclubs",
-                        "body": (
-                            "SMBU Clubs — портал для студентов и преподавателей "
-                            "Смоленского-Московского университета в Шэньчжэне, где "
-                            "можно находить клубы и секции, записываться в них и "
-                            "управлять ими."
-                        ),
-                    },
-                    "zh": {
-                        "title": "新网站 smbuclubs 已上线",
-                        "body": (
-                            "SMBU Clubs 是深圳北理莫斯科大学的校园课外活动门户。"
-                            "学生可以发现和加入社团，教师和管理员可以创建和管理社团。"
-                        ),
-                    },
-                },
-                audience="public",
-                pinned=True,
-                published_at=utcnow(),
-            ))
-            db.commit()
-
-        # Second seeded admin news — guaranteed present alongside pinned launch
-        admin_title = "Registration for the spring semester is now open"
-        if not db.scalar(select(NewsPost).where(NewsPost.title == admin_title)):
-            db.add(NewsPost(
-                title=admin_title,
-                body=(
-                    "Spring semester club registration has opened. Students can "
-                    "now sign up for extra-curricular activities through the home "
-                    "page or the Find a Club section. Instructors — do not forget "
-                    "to confirm your club's schedule before the start of classes."
-                ),
-                i18n={
-                    "ru": {
-                        "title": "Открыта регистрация на весенний семестр",
-                        "body": (
-                            "Регистрация на клубы весеннего семестра открыта. "
-                            "Записаться можно на главной странице или в разделе "
-                            "«Найти клуб»."
-                        ),
-                    },
-                    "zh": {
-                        "title": "春季学期注册已开放",
-                        "body": "春季学期社团注册已开放。",
-                    },
-                },
-                audience="public",
-                pinned=False,
-                published_at=utcnow(),
-            ))
-            db.commit()
-    finally:
-        db.close()
 
 
 # ---------------------------------------------------------------------------

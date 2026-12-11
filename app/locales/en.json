@@ -310,7 +310,7 @@
   "admin.news.excerpt": "Excerpt",
   "admin.news.excerpt_placeholder": "Short summary shown on the home page",
   "admin.news.image_url": "Image URL",
-  "admin.news.image_placeholder": "https://example.com/photo.jpg or /static/uploads/...",
+  "admin.news.image_placeholder": "https://example.com/photo.jpg or /media/...",
   "admin.news.upload": "Upload…",
   "admin.news.related_class": "Related club",
   "admin.news.related_class_optional": "Optional for public news",

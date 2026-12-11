@@ -70,11 +70,32 @@ command is safe to run again.
 
 Environment variables (all optional locally):
 
-| Variable                | Default              | Purpose                                  |
-| ----------------------- | -------------------- | ---------------------------------------- |
-| `DATABASE_URL`          | `sqlite:///./app.db` | Database connection string               |
-| `SESSION_COOKIE_SECURE` | `0`                  | Set to `1` behind HTTPS so the cookie is `Secure` |
-| `GOATCOUNTER_CODE`      | *(empty)*            | GoatCounter site code; empty disables analytics |
+| Variable                  | Default              | Purpose                                  |
+| ------------------------- | -------------------- | ---------------------------------------- |
+| `DATABASE_URL`            | `sqlite:///./app.db` | Database connection string               |
+| `SESSION_COOKIE_SECURE`   | `0`                  | Set to `1` behind HTTPS so the cookie is `Secure` |
+| `GOATCOUNTER_CODE`        | *(empty)*            | GoatCounter site code; empty disables analytics |
+| `BOOTSTRAP_ADMIN_EMAIL`   | *(empty)*            | First administrator, created once on startup |
+| `BOOTSTRAP_ADMIN_PASSWORD`| *(empty)*            | Password for that account; empty disables creation |
+| `BOOTSTRAP_ADMIN_NAME`    | `Administrator`      | Display name for the bootstrapped account |
+| `SEED_DEMO`               | `0`                  | `1` loads demo accounts, clubs and launch news |
+| `SEED_DEMO_PASSWORD`      | `demo12345`          | Password for the demo accounts            |
+
+**First administrator.** Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` on the
+host, deploy once, then remove the password variable. No credentials live in the repository,
+and an existing account is never overwritten. The CLI does the same job locally:
+`python -m app.cli create-superadmin --email you@uni.edu --name "Your Name"`.
+
+**Demo content.** Demo accounts, the three sample clubs and the launch news are only created
+when `SEED_DEMO=1`. Production databases keep exactly the content administrators created, so
+a redeploy can never resurrect or reset demo data.
+
+**Uploaded images.** News covers are stored as rows in `media_assets` and served from
+`/media/<token>` with a one-year immutable cache. Render's filesystem is ephemeral, so a
+disk-based upload folder would lose every image on redeploy; the database survives it. The
+limit is 2 MB per image and the format is detected from the file bytes (JPG, PNG, WEBP, GIF),
+not from the browser-supplied content type. If traffic outgrows this, swap the storage in
+`app/api/upload.py` for S3/R2 and keep the same public URL shape.
 
 ## Analytics and keep-alive
 
