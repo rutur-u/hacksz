@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import sys
 from datetime import time
+from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app import schemas, services
 from app.db import SessionLocal
@@ -33,6 +36,9 @@ from app.models import (
 )
 from app.security import hash_password
 from app.services import normalize_email
+
+
+DEMO_FILE = Path(__file__).with_name("demo_clubs.json")
 
 
 # --- Seed catalogue --------------------------------------------------------
@@ -175,6 +181,45 @@ def create_superadmin(email: str, full_name: str, password: str) -> User:
         return user
 
 
+def seed_demo(db: Session, data: dict, owner: User) -> tuple[int, int, int]:
+    """Create demo clubs from a JSON payload, skipping titles that already exist."""
+    created_clubs = created_meetings = skipped = 0
+    for item in data["clubs"]:
+        payload = dict(item)
+        slots = payload.pop("meetings", [])
+        title = str(payload.get("title", "")).strip()
+        if db.scalar(select(ExtraClass.id).where(ExtraClass.title == title)) is not None:
+            skipped += 1
+            continue
+
+        payload.setdefault(
+            "location", (slots[0].get("room") if slots else None) or "Campus"
+        )
+        payload["meetings"] = slots
+        services.create_class(
+            db, owner, schemas.ClassCreate(owner_id=owner.id, **payload)
+        )
+        created_clubs += 1
+        created_meetings += len(slots)
+    return created_clubs, created_meetings, skipped
+
+
+def seed_demo_file(file_path: Path, owner_email: str) -> tuple[int, int, int]:
+    """Load a demo JSON file and attach every club to an existing admin."""
+    with SessionLocal() as db:
+        owner = db.scalar(
+            select(User).where(User.email == normalize_email(owner_email))
+        )
+        if owner is None:
+            raise SystemExit(
+                f"No account with email {owner_email}. Create it or grant admin access first."
+            )
+        if owner.role not in (Role.ADMIN, Role.SUPERADMIN):
+            raise SystemExit(f"{owner_email} is not an administrator")
+        data = json.loads(file_path.read_text(encoding="utf-8"))
+        return seed_demo(db, data, owner)
+
+
 def _prompt_password() -> str:
     password = getpass.getpass("Password: ")
     if len(password) < 8:
@@ -197,12 +242,22 @@ def main(argv: list[str] | None = None) -> int:
     seed_parser.add_argument("--admin-email", required=True)
     seed_parser.add_argument("--admin-password", help="Create the admin if missing; omit to require an existing account")
 
+    demo_parser = subparsers.add_parser("seed-demo", help="Load demo clubs from a JSON file")
+    demo_parser.add_argument("--owner", required=True, help="Email of the admin who will own the clubs")
+    demo_parser.add_argument("--file", default=str(DEMO_FILE), help="Path to the demo JSON file")
+
     args = parser.parse_args(argv)
     if args.command == "create-superadmin":
         user = create_superadmin(args.email, args.full_name, args.password or _prompt_password())
         print(f"Superadmin created: {user.email} (id={user.id})")
     elif args.command == "seed":
         seed_catalogue(args.admin_email, args.admin_password)
+    elif args.command == "seed-demo":
+        clubs, meetings, skipped = seed_demo_file(Path(args.file), args.owner)
+        print(
+            f"Demo seed: {clubs} clubs and {meetings} meetings created; "
+            f"{skipped} existing clubs skipped"
+        )
     return 0
 
 

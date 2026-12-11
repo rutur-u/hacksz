@@ -66,7 +66,7 @@ def test_approval_promotes_student_and_creates_profile(
     )
 
 
-def test_only_one_pending_application_per_student(
+def test_only_one_application_per_student(
     client: TestClient,
     register: Callable[..., dict[str, object]],
     login: Callable[[str, str], None],
@@ -78,7 +78,7 @@ def test_only_one_pending_application_per_student(
     assert client.post("/api/admin-applications", json=APPLICATION).status_code == 409
 
 
-def test_rejection_keeps_student_and_allows_resubmission(
+def test_rejection_keeps_student_and_blocks_resubmission(
     client: TestClient,
     register: Callable[..., dict[str, object]],
     login: Callable[[str, str], None],
@@ -103,8 +103,8 @@ def test_rejection_keeps_student_and_allows_resubmission(
     assert me["admin_profile"] is None
     assert client.get("/api/admin-applications/me").json()["total"] == 1
 
-    # A rejected student may try again.
-    assert client.post("/api/admin-applications", json=APPLICATION).status_code == 201
+    # One application per account: a rejected student cannot apply again.
+    assert client.post("/api/admin-applications", json=APPLICATION).status_code == 409
 
 
 def test_regular_admin_cannot_decide_applications(
@@ -118,5 +118,7 @@ def test_regular_admin_cannot_decide_applications(
     application_id = client.post("/api/admin-applications", json=APPLICATION).json()["id"]
 
     login(admin_user.email, "staffpass123")
+    # Applications are visible to the main admin only.
+    assert client.get("/api/admin-applications").status_code == 403
     response = client.post(f"/api/admin-applications/{application_id}/approve")
     assert response.status_code == 403

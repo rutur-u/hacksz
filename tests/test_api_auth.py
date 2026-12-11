@@ -102,15 +102,49 @@ def test_staff_can_list_and_filter_students(
     client: TestClient,
     register: Callable[..., dict[str, object]],
     login: Callable[[str, str], None],
+    superadmin: User,
     admin_user: User,
 ) -> None:
-    register(email="anna@uni.edu", full_name="Anna Lee", student_number="202600123")
-    register(email="bob@uni.edu", full_name="Bob Stone", student_number="202600456")
+    anna = register(
+        email="anna@uni.edu", full_name="Anna Lee", student_number="202600123"
+    )
+    bob = register(
+        email="bob@uni.edu", full_name="Bob Stone", student_number="202600456"
+    )
+    register(email="cara@uni.edu", full_name="Cara Diaz", student_number="202600789")
+
+    login(superadmin.email, "rootpass123")
+    course = client.post(
+        "/api/classes",
+        json={
+            "code": "robotics",
+            "title": "Robotics Club",
+            "description": "Build small robots in a team.",
+            "category": "Engineering",
+            "teacher_name": "Dr Novak",
+            "capacity": 20,
+            "location": "Lab 3",
+            "status": "published",
+            "owner_id": admin_user.id,
+            "meetings": [
+                {
+                    "weekday": 2,
+                    "start_time": "16:00:00",
+                    "end_time": "17:30:00",
+                    "room": "Lab 3",
+                }
+            ],
+        },
+    ).json()
+    for email in ("anna@uni.edu", "bob@uni.edu"):
+        login(email, "secret123")
+        assert client.post(f"/api/classes/{course['id']}/membership").status_code == 201
 
     login("staff@uni.edu", "staffpass123")
 
     everything = client.get("/api/students").json()
     assert everything["total"] == 2
+    assert {item["id"] for item in everything["items"]} == {anna["id"], bob["id"]}
 
     filtered = client.get("/api/students", params={"q": "202600456"}).json()
     assert filtered["total"] == 1

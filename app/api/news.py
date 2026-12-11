@@ -12,6 +12,7 @@ from app.db import get_db
 from app.models import (
     ClassMembership,
     ClubRole,
+    ExtraClass,
     NewsAudience,
     NewsPost,
     Role,
@@ -21,10 +22,6 @@ from app.models import (
 router = APIRouter(prefix="/news", tags=["news"])
 
 STAFF_ROLES = (Role.ADMIN, Role.SUPERADMIN)
-
-
-def _is_staff(user: User | None) -> bool:
-    return user is not None and user.role in STAFF_ROLES
 
 
 def _member_class_ids(db: Session, user: User | None) -> set[int]:
@@ -41,8 +38,8 @@ def _member_class_ids(db: Session, user: User | None) -> set[int]:
 
 
 def _visible_filter(user: User | None):
-    """Only public posts, plus members-only posts of clubs the viewer belongs to."""
-    if _is_staff(user):
+    """Public posts, plus members-only posts of clubs the viewer may read."""
+    if user is not None and user.role == Role.SUPERADMIN:
         return None
     conditions = [NewsPost.audience == NewsAudience.PUBLIC]
     if user is not None:
@@ -56,6 +53,17 @@ def _visible_filter(user: User | None):
                 NewsPost.class_id.in_(member_class_ids),
             )
         )
+        if user.role == Role.ADMIN:
+            owned_class_ids = select(ExtraClass.id).where(
+                ExtraClass.created_by_id == user.id
+            )
+            conditions.append(
+                and_(
+                    NewsPost.audience == NewsAudience.MEMBERS,
+                    NewsPost.class_id.in_(owned_class_ids),
+                )
+            )
+        conditions.append(NewsPost.author_id == user.id)
     return or_(*conditions)
 
 
@@ -100,11 +108,26 @@ def get_news(
     if post is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="News not found")
 
-    if post.audience == NewsAudience.MEMBERS and not _is_staff(user):
-        allowed = (
-            user is not None
-            and post.class_id is not None
-            and post.class_id in _member_class_ids(db, user)
+    if post.audience == NewsAudience.MEMBERS:
+        allowed = user is not None and (
+            user.role == Role.SUPERADMIN
+            or post.author_id == user.id
+            or (
+                post.class_id is not None
+                and (
+                    post.class_id in _member_class_ids(db, user)
+                    or (
+                        user.role == Role.ADMIN
+                        and db.scalar(
+                            select(ExtraClass.id).where(
+                                ExtraClass.id == post.class_id,
+                                ExtraClass.created_by_id == user.id,
+                            )
+                        )
+                        is not None
+                    )
+                )
+            )
         )
         if not allowed:
             # Outsiders should not learn that a members-only post exists.

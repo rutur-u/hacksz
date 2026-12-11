@@ -206,6 +206,7 @@ class MeetingSeed(BaseModel):
     start_time: time
     end_time: time | None = None
     room: str | None = Field(default=None, max_length=200)
+    audience: MeetingAudience = MeetingAudience.EVERYONE
 
     @model_validator(mode="after")
     def _end_after_start(self) -> MeetingSeed:
@@ -234,6 +235,10 @@ class ClassCreate(BaseModel):
     status: ClassStatus = ClassStatus.DRAFT
     meetings: list[MeetingSeed] = Field(default_factory=list)
     i18n: dict[str, dict[str, str]] | None = None
+    owner_id: int | None = Field(
+        default=None,
+        description="Staff account that manages this class; omit to leave it unassigned",
+    )
 
     @model_validator(mode="after")
     def _age_range(self) -> ClassCreate:
@@ -269,6 +274,7 @@ class ClassUpdate(BaseModel):
     age_max: int | None = Field(default=None, ge=0, le=100)
     status: ClassStatus | None = None
     i18n: dict[str, dict[str, str]] | None = None
+    owner_id: int | None = None
 
     @field_validator("location")
     @classmethod

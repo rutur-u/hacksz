@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import content, i18n
+from app import content, i18n, services
 from app.api import api_router
 from app.config import GOATCOUNTER_CODE, SITE_URL
 from app.db import SessionLocal, get_db
@@ -56,6 +56,16 @@ app = FastAPI(
 )
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
+
+
+@app.exception_handler(services.NotClassOwner)
+async def class_not_owner(_: Request, exc: services.NotClassOwner) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
+
+
+@app.exception_handler(services.InvalidOwner)
+async def invalid_class_owner(_: Request, exc: services.InvalidOwner) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 # ---------------------------------------------------------------------------

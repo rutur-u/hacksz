@@ -138,6 +138,9 @@
     <button class="btn btn-ghost btn-sm" id="account-logout" type="button">{{ t('auth.sign_out') }}</button>
   </div>
   <div id="account-details"></div>
+  <p id="admin-cta" hidden>
+    <a class="btn btn-sm" href="#admin-application">Become an administrator</a>
+  </p>
 </section>
 
 <section id="admin-application" class="panel section" aria-labelledby="application-title" hidden>
@@ -148,6 +151,7 @@
       <p class="muted">The main administrator reviews every application.</p>
     </div>
   </div>
+  <p id="application-notice" class="muted" hidden></p>
   <form id="application-form" class="stack-form">
     <div class="form-grid">
       <div class="field">

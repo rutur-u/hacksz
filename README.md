@@ -58,6 +58,16 @@ uvicorn app.main:app --reload
 Open <http://127.0.0.1:8000> for the site and <http://127.0.0.1:8000/docs> for the API
 explorer. Run the tests with `pytest`.
 
+Load the demo catalogue (10 clubs with weekly meeting slots) under an existing administrator:
+
+```powershell
+python -m app.cli seed-demo --owner staff@uni.edu
+```
+
+The owner account must already have the `admin` or `superadmin` role. Edit
+`app/demo_clubs.json` to change the content; existing club codes are skipped, so the
+command is safe to run again.
+
 Environment variables (all optional locally):
 
 | Variable                | Default              | Purpose                                  |
@@ -289,4 +299,4 @@ alembic upgrade head
 - [ ] Server-side relevance ranking and enrolment tables (search teammate)
 - [ ] Personal schedule view (`my memberships` endpoint + `/my-classes`)
 - [ ] CSV export of class rosters
-- [ ] Seed data for demo accounts
+- [x] Demo seed file with generated clubs and weekly slots

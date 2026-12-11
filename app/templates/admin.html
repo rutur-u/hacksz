@@ -121,13 +121,20 @@
           <div id="schedule-conflict-warning" class="conflict-warning" hidden role="alert"></div>
         </div>
 
-        <div class="field field-short">
-          <label for="admin-class-status">{{ t('admin.field.status') }}</label>
-          <select id="admin-class-status" name="status">
-            <option value="published" selected>{{ t('admin.status_option.published') }}</option>
-            <option value="draft">{{ t('admin.status_option.draft') }}</option>
-            <option value="archived">{{ t('admin.status_option.archived') }}</option>
-          </select>
+        <div class="form-grid">
+          <div class="field field-short">
+            <label for="admin-class-status">{{ t('admin.field.status') }}</label>
+            <select id="admin-class-status" name="status">
+              <option value="published" selected>{{ t('admin.status_option.published') }}</option>
+              <option value="draft">{{ t('admin.status_option.draft') }}</option>
+              <option value="archived">{{ t('admin.status_option.archived') }}</option>
+            </select>
+          </div>
+          <div class="field field-short" id="class-owner-field" hidden>
+            <label for="admin-class-owner">{{ t('admin.classes.owner') }}</label>
+            <select id="admin-class-owner" name="owner_id"></select>
+            <small class="form-hint">{{ t('admin.classes.owner_hint') }}</small>
+          </div>
         </div>
 
         <div class="form-actions">
