@@ -40,6 +40,7 @@ def test_class_detail_page_renders() -> None:
     assert 'data-class-id="42"' in response.text
     assert "Return to the catalogue" in response.text
     assert "js/class-detail.js" in response.text
+    assert "<title>Find a club" in response.text
 
 
 def test_staff_navigation_is_hidden_until_authorised() -> None:
@@ -52,6 +53,25 @@ def test_healthz_responds_for_keep_alive() -> None:
     response = client.get("/healthz")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_head_requests_reuse_get_routes() -> None:
+    for path in ("/", "/healthz", "/classes"):
+        response = client.head(path)
+        assert response.status_code == 200, path
+        assert response.content == b"", path
+
+
+def test_api_responses_declare_utf8() -> None:
+    response = client.get("/api/classes")
+    assert response.status_code == 200
+    assert "charset=utf-8" in response.headers["content-type"]
+
+
+def test_footer_has_no_skeleton_wording() -> None:
+    response = client.get("/")
+    assert "skeleton build" not in response.text
+    assert "still being built" not in response.text
 
 
 def test_stylesheet_is_served() -> None:

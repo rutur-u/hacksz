@@ -5,27 +5,24 @@
 
 {% block content %}
 <section class="stub">
-  <a class="back-link" href="/">{{ icon("arrow-left") }} Back to main page</a>
+  <a class="back-link" href="/">{{ icon("arrow-left") }} {{ t('common.back_home') }}</a>
 
   <div class="stub-card">
     <div class="stub-head">
       <span class="card-icon">{{ icon(page.icon) }}</span>
-      <span class="pill pill-warn">Planned</span>
+      <span class="pill pill-warn">{{ t('common.planned') }}</span>
     </div>
     <h1>{{ page.title }}</h1>
     <p class="lead">{{ page.lead }}</p>
 
-    <h2 class="stub-subtitle">What this page will do</h2>
+    <h2 class="stub-subtitle">{{ t('common.planned_features') }}</h2>
     <ul class="planned-list">
       {% for feature in page.planned %}
       <li>{{ feature }}</li>
       {% endfor %}
     </ul>
 
-    <p class="stub-note">
-      This is a placeholder page in the skeleton build. Track the work in the
-      repository issues.
-    </p>
+    <p class="stub-note">{{ t('common.placeholder_note') }}</p>
   </div>
 </section>
 {% endblock %}

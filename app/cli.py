@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import re
 import sys
 from datetime import time
 from pathlib import Path
@@ -220,6 +221,41 @@ def seed_demo_file(file_path: Path, owner_email: str) -> tuple[int, int, int]:
         return seed_demo(db, data, owner)
 
 
+CATALOGUE_FIELDS = ("title", "description", "teacher_name", "location", "category")
+
+
+def clean_catalog(hide_codes: list[str]) -> tuple[int, int, int]:
+    """Collapse repeated whitespace, unpublish junk clubs and drop dead images."""
+    normalised = hidden = images_cleared = 0
+    with SessionLocal() as db:
+        for course in db.scalars(select(ExtraClass)).all():
+            changed = False
+            for field in CATALOGUE_FIELDS:
+                value = getattr(course, field)
+                if not isinstance(value, str):
+                    continue
+                cleaned = re.sub(r"\s+", " ", value).strip()
+                if cleaned != value:
+                    setattr(course, field, cleaned)
+                    changed = True
+            if changed:
+                normalised += 1
+
+        for code in hide_codes:
+            course = db.scalar(select(ExtraClass).where(ExtraClass.code == code))
+            if course is not None and course.status != ClassStatus.DRAFT:
+                course.status = ClassStatus.DRAFT
+                hidden += 1
+
+        for post in db.scalars(select(NewsPost)).all():
+            if post.image_url and "text_to_image" in post.image_url:
+                post.image_url = None
+                images_cleared += 1
+
+        db.commit()
+    return normalised, hidden, images_cleared
+
+
 def _prompt_password() -> str:
     password = getpass.getpass("Password: ")
     if len(password) < 8:
@@ -246,6 +282,18 @@ def main(argv: list[str] | None = None) -> int:
     demo_parser.add_argument("--owner", required=True, help="Email of the admin who will own the clubs")
     demo_parser.add_argument("--file", default=str(DEMO_FILE), help="Path to the demo JSON file")
 
+    clean_parser = subparsers.add_parser(
+        "clean-catalog", help="Collapse repeated whitespace and unpublish junk clubs"
+    )
+    clean_parser.add_argument(
+        "--hide-code",
+        action="append",
+        default=[],
+        dest="hide_codes",
+        metavar="CODE",
+        help="Club code to unpublish; repeat the flag for several clubs",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "create-superadmin":
         user = create_superadmin(args.email, args.full_name, args.password or _prompt_password())
@@ -257,6 +305,12 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"Demo seed: {clubs} clubs and {meetings} meetings created; "
             f"{skipped} existing clubs skipped"
+        )
+    elif args.command == "clean-catalog":
+        normalised, hidden, images_cleared = clean_catalog(args.hide_codes)
+        print(
+            f"Catalogue cleaned: {normalised} clubs normalised; "
+            f"{hidden} clubs moved to draft; {images_cleared} dead news images removed"
         )
     return 0
 

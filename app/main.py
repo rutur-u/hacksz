@@ -49,10 +49,17 @@ def _load_analytics_code(request: Request, db: Session = Depends(get_db)) -> Non
     request.state.goatcounter_code = get_goatcounter_code(db, GOATCOUNTER_CODE)
 
 
+class UTF8JSONResponse(JSONResponse):
+    """JSON responses declare their UTF-8 charset explicitly."""
+
+    media_type = "application/json; charset=utf-8"
+
+
 app = FastAPI(
     title=content.SITE_NAME,
     version="0.1.0",
     dependencies=[Depends(_load_analytics_code)],
+    default_response_class=UTF8JSONResponse,
 )
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
@@ -178,12 +185,7 @@ def _ensure_seeded_content() -> None:
                     "new club openings. Instructors and club administrators can "
                     "create new clubs, manage memberships, and publish announcements."
                 ),
-                image_url=(
-                    "https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image"
-                    "?prompt=Shenzhen%20MSU-BIT%20University%20campus%20building%20"
-                    "photograph%2C%20modern%20architecture%2C%20skyline%2C%20clear"
-                    "%20sky&image_size=landscape_16_9"
-                ),
+                image_url="/static/images/news-placeholder.svg",
                 i18n={
                     "ru": {
                         "title": "Запущен новый портал — smbuclubs",
@@ -306,6 +308,20 @@ _CSP_DEFAULT = (
 
 
 @app.middleware("http")
+async def allow_head(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Serve HEAD requests from the matching GET route and drop the body."""
+    if request.method == "HEAD" and not _STATIC_PATH.match(request.url.path):
+        request.scope["method"] = "GET"
+        response = await call_next(request)
+        response.body = b""
+        return response
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def add_security_headers(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
@@ -323,6 +339,10 @@ async def add_security_headers(
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
     return response
 
 
@@ -508,7 +528,6 @@ def home(request: Request) -> HTMLResponse:
     published = ExtraClass.status == ClassStatus.PUBLISHED
     with SessionLocal() as db:
         # First compute member counts for ALL published clubs so we can rank
-        published = ExtraClass.status == ClassStatus.PUBLISHED
         all_ids = [
             c.id
             for c in db.scalars(select(ExtraClass).where(published)).all()
@@ -535,17 +554,20 @@ def home(request: Request) -> HTMLResponse:
             if has_spots:
                 clubs_with_capacity.append((m_count, club))
         clubs_with_capacity.sort(key=lambda x: x[0], reverse=True)
-        clubs = [c for _, c in clubs_with_capacity[:3]]
+        ranked = [c for _, c in clubs_with_capacity[:3]]
+        ranked_ids = [club.id for club in ranked]
         # Eager-load meetings + annotate membership counts
         db.execute(
-            select(ExtraClass).where(ExtraClass.id.in_([c.id for c in clubs]))
+            select(ExtraClass).where(ExtraClass.id.in_(ranked_ids))
         )  # ensure identity map
         from sqlalchemy.orm import selectinload
         clubs = db.scalars(
             select(ExtraClass)
-            .where(ExtraClass.id.in_([c.id for c in clubs]))
+            .where(ExtraClass.id.in_(ranked_ids))
             .options(selectinload(ExtraClass.meetings))
         ).all()
+        rank = {club.id: position for position, club in enumerate(ranked)}
+        clubs = sorted(clubs, key=lambda club: rank.get(club.id, len(rank)))
         creator_ids = {c.created_by_id for c in clubs if c.created_by_id is not None}
         creators: dict[int, str] = {}
         if creator_ids:
@@ -564,6 +586,8 @@ def home(request: Request) -> HTMLResponse:
             or 0,
             "members": db.scalar(
                 select(func.count(func.distinct(ClassMembership.user_id)))
+                .join(ExtraClass, ExtraClass.id == ClassMembership.class_id)
+                .where(published)
             )
             or 0,
             "meetings": db.scalar(
@@ -596,7 +620,22 @@ def search_classes(request: Request) -> HTMLResponse:
 
 @app.get("/classes/{class_id}", response_class=HTMLResponse)
 def class_detail(request: Request, class_id: int) -> HTMLResponse:
-    return render(request, "class_detail.html", active="search", class_id=class_id)
+    locale = request.state.locale
+    page_title = i18n.translate(locale, "classes.heading")
+    with SessionLocal() as db:
+        course = db.get(ExtraClass, class_id)
+        if course is not None and course.status == ClassStatus.PUBLISHED:
+            page_title = (
+                i18n.localize_value(course.title, course.i18n, locale, "title")
+                or course.title
+            )
+    return render(
+        request,
+        "class_detail.html",
+        active="search",
+        class_id=class_id,
+        page_title=page_title,
+    )
 
 
 @app.get("/news/{news_id}", response_class=HTMLResponse)

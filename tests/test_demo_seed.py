@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import cli
-from app.models import ClassMeeting, ExtraClass, User
+from app.models import ClassMeeting, ClassStatus, ExtraClass, User
 
 DEMO = {
     "version": 1,
@@ -57,3 +57,29 @@ def test_seed_demo_creates_clubs_and_is_idempotent(
         # Running the same payload again only skips existing clubs.
         created, meetings, skipped = cli.seed_demo(db, DEMO, admin_user)
         assert (created, meetings, skipped) == (0, 0, 1)
+
+
+def test_clean_catalog_normalises_whitespace_and_hides_junk(
+    session_factory: sessionmaker[Session], monkeypatch
+) -> None:
+    monkeypatch.setattr(cli, "SessionLocal", session_factory)
+    with session_factory() as db:
+        db.add(
+            ExtraClass(
+                code="231",
+                title="Фке",
+                teacher_name="Mikhail  Ivanov",
+                status=ClassStatus.PUBLISHED,
+            )
+        )
+        db.commit()
+
+    normalised, hidden, cleared = cli.clean_catalog(["231"])
+
+    assert (normalised, hidden) == (1, 1)
+    assert cleared == 0
+    with session_factory() as db:
+        course = db.scalar(select(ExtraClass).where(ExtraClass.code == "231"))
+        assert course is not None
+        assert course.teacher_name == "Mikhail Ivanov"
+        assert course.status == ClassStatus.DRAFT
