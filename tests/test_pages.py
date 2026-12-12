@@ -80,11 +80,15 @@ def test_stylesheet_is_served() -> None:
     assert response.headers["content-type"].startswith("text/css")
 
 
-def test_university_favicon_is_served() -> None:
+def test_panda_favicon_is_served() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert response.text.count("/static/images/smbu-favicon.ico") == 1
+    assert response.text.count("/static/images/panda-favicon.svg") == 1
 
-    icon = client.get("/static/images/smbu-favicon.ico")
+    icon = client.get("/static/images/panda-favicon.svg")
     assert icon.status_code == 200
-    assert icon.headers["content-type"] in ("image/x-icon", "image/vnd.microsoft.icon")
+    assert icon.headers["content-type"].startswith("image/svg+xml")
+
+    touch = client.get("/static/images/panda-icon-512.png")
+    assert touch.status_code == 200
+    assert touch.headers["content-type"] == "image/png"

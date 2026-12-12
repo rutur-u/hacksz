@@ -71,7 +71,7 @@ def dictionary(locale: str) -> dict[str, str]:
     return merged
 
 
-FRONTEND_PREFIXES = ("js.", "common.", "status.", "weekday.", "month.")
+FRONTEND_PREFIXES = ("js.", "common.", "status.", "weekday.", "month.", "admin.")
 FRONTEND_EXCLUDED = (
     "common.planned",
     "common.planned_features",

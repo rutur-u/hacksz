@@ -33,7 +33,7 @@
       imageHtml = `<figure class="news-detail-figure">
         <img src="${escapeHtml(imgSrc)}" alt="" loading="eager" decoding="async"
              onerror="this.onerror=null;this.src='${placeholderUrl}'">
-        <figcaption class="muted">${escapeHtml(t('news.published_at'))}: ${escapeHtml(timeAgo(post.published_at))}</figcaption>
+        <figcaption class="muted">${escapeHtml(t('js.news.published_at'))}: ${escapeHtml(timeAgo(post.published_at))}</figcaption>
       </figure>`;
 
       mount.innerHTML = `
