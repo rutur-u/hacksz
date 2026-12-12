@@ -44,6 +44,8 @@ from app.models import (
     ClassStatus,
     ExtraClass,
     MediaAsset,
+    NewsAudience,
+    NewsPost,
 )
 from app.services import get_goatcounter_code
 
@@ -578,17 +580,24 @@ def robots_txt() -> PlainTextResponse:
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
-def sitemap_xml() -> Response:
+def sitemap_xml(db: Session = Depends(get_db)) -> Response:
     urls = [
         f"{SITE_URL}/",
         f"{SITE_URL}/classes",
     ]
-    with SessionLocal() as db:
-        published = db.scalars(
-            select(ExtraClass).where(ExtraClass.status == ClassStatus.PUBLISHED)
-        ).all()
-        for course in published:
-            urls.append(f"{SITE_URL}/classes/{course.id}")
+    published = db.scalars(
+        select(ExtraClass).where(ExtraClass.status == ClassStatus.PUBLISHED)
+    ).all()
+    for course in published:
+        urls.append(f"{SITE_URL}/classes/{course.id}")
+    site_news = db.scalars(
+        select(NewsPost).where(
+            NewsPost.audience == NewsAudience.PUBLIC,
+            NewsPost.class_id.is_(None),
+        )
+    ).all()
+    for post in site_news:
+        urls.append(f"{SITE_URL}/news/{post.id}")
 
     url_entries = "\n".join(
         f"  <url><loc>{xml_escape(url)}</loc></url>" for url in urls
