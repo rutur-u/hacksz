@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import cli
-from app.models import ClassMeeting, ClassStatus, ExtraClass, User
+from app import cli, services
+from app.models import ClassMeeting, ClassStatus, ExtraClass, MediaAsset, NewsPost, User
 
 DEMO = {
     "version": 1,
@@ -83,3 +85,48 @@ def test_clean_catalog_normalises_whitespace_and_hides_junk(
         assert course is not None
         assert course.teacher_name == "Mikhail Ivanov"
         assert course.status == ClassStatus.DRAFT
+
+
+def test_prune_media_keeps_referenced_and_fresh_images(
+    session_factory: sessionmaker[Session], monkeypatch
+) -> None:
+    monkeypatch.setattr(cli, "SessionLocal", session_factory)
+    old = services.utcnow() - timedelta(days=10)
+    with session_factory() as db:
+        db.add_all(
+            [
+                MediaAsset(
+                    token="used",
+                    content_type="image/png",
+                    size_bytes=3,
+                    data=b"png",
+                    created_at=old,
+                ),
+                MediaAsset(
+                    token="orphan",
+                    content_type="image/png",
+                    size_bytes=3,
+                    data=b"png",
+                    created_at=old,
+                ),
+                MediaAsset(
+                    token="fresh",
+                    content_type="image/png",
+                    size_bytes=3,
+                    data=b"png",
+                ),
+                NewsPost(
+                    title="Cover",
+                    body="A post that keeps one uploaded cover alive.",
+                    image_url="/media/used",
+                ),
+            ]
+        )
+        db.commit()
+
+    removed = cli.prune_media(older_than_days=7)
+
+    assert removed == 1
+    with session_factory() as db:
+        tokens = {asset.token for asset in db.scalars(select(MediaAsset)).all()}
+    assert tokens == {"used", "fresh"}

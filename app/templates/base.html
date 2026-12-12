@@ -65,6 +65,28 @@
            {% if active == item.key %}aria-current="page"{% endif %}>{{ t(item.label) }}</a>
         {% endfor %}
         <a href="/admin?tab=news" class="nav-link" data-admin-nav hidden>{{ t('nav.publish_news') }}</a>
+
+        <div class="nav-panel-actions">
+          <div class="language-switcher" role="group" aria-label="{{ t('language.label') }}">
+            {% for language in languages %}
+            <a class="language-option{% if language.code == locale %} is-active{% endif %}"
+               href="{{ request.url.include_query_params(lang=language.code) }}"
+               hreflang="{{ language.code }}"
+               lang="{{ language.code }}"
+               title="{{ t('language.switch.' ~ language.code) }}"
+               aria-label="{{ t('language.switch.' ~ language.code) }}"
+               {% if language.code == locale %}aria-current="true"{% endif %}>{{ language.label }}</a>
+            {% endfor %}
+          </div>
+          <div class="nav-auth" data-guest-action>
+            <a class="btn btn-ghost btn-sm" href="/register#login">{{ t('auth.sign_in') }}</a>
+            <a class="btn btn-primary btn-sm" href="/register">{{ t('auth.sign_up') }}</a>
+          </div>
+          <div class="nav-auth" data-user-action hidden>
+            <a class="header-profile" href="/register#account" data-user-name>{{ t('common.account') }}</a>
+            <button class="btn btn-ghost btn-sm" type="button" data-logout>{{ t('auth.sign_out') }}</button>
+          </div>
+        </div>
       </nav>
 
       <div class="header-action">

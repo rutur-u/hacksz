@@ -193,6 +193,10 @@ a {
   justify-self: end;
 }
 
+.nav-panel-actions {
+  display: none;
+}
+
 .theme-toggle {
   display: grid;
   place-items: center;
@@ -1026,11 +1030,13 @@ html[data-theme="dark"] .state-empty {
     left: 0;
     right: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
     justify-items: stretch;
     gap: 2px;
     margin: 0;
     padding: 8px 24px 18px;
-    background: rgba(255, 255, 255, 0.96);
+    background: var(--surface);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--line);
@@ -1050,7 +1056,7 @@ html[data-theme="dark"] .state-empty {
   }
 
   html[data-theme="dark"] .main-nav {
-    background: rgba(15, 17, 21, 0.96);
+    background: var(--surface);
   }
 
   .nav-link {
@@ -1065,6 +1071,46 @@ html[data-theme="dark"] .state-empty {
   .nav-link:hover,
   .nav-link.is-active {
     background: var(--accent-soft);
+  }
+
+  .main-nav {
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+  }
+
+  /* The header keeps only the theme toggle; language and account links move
+     into the slide-down panel so the bar fits a 390 px screen. */
+  .header-action .language-switcher,
+  .header-action [data-guest-action],
+  .header-action .header-user {
+    display: none;
+  }
+
+  .nav-panel-actions {
+    display: grid;
+    gap: 14px;
+    margin-top: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .nav-panel-actions .language-switcher {
+    justify-self: start;
+  }
+
+  .nav-auth {
+    display: grid;
+    gap: 10px;
+  }
+
+  .nav-auth .btn {
+    justify-content: center;
+  }
+
+  .nav-auth .header-profile {
+    display: block;
+    max-width: none;
+    padding: 4px 2px;
   }
 }
 
@@ -2479,10 +2525,11 @@ html[data-theme="dark"] .catalogue-location-label {
 
   .filter-actions {
     width: 100%;
+    flex-direction: column;
   }
 
   .filter-actions .btn {
-    flex: 1;
+    width: 100%;
     justify-content: center;
   }
 

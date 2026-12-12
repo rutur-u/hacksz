@@ -1,11 +1,11 @@
 import { getMe, refreshMe, request, setBusy, t, showConfirm } from "./api.js";
 
 const guestActions = document.querySelectorAll("[data-guest-action]");
-const userAction = document.querySelector("[data-user-action]");
-const userName = document.querySelector("[data-user-name]");
+const userActions = document.querySelectorAll("[data-user-action]");
+const userNames = document.querySelectorAll("[data-user-name]");
 const staffLink = document.querySelector("[data-staff-link]");
 const userLink = document.querySelector("[data-user-link]");
-const logoutButton = document.querySelector("[data-logout]");
+const logoutButtons = document.querySelectorAll("[data-logout]");
 const adminNavLink = document.querySelector("[data-admin-nav]");
 const themeToggle = document.querySelector("[data-theme-toggle]");
 const navToggle = document.querySelector("[data-nav-toggle]");
@@ -62,32 +62,36 @@ function renderSession(session) {
   if (userLink) userLink.hidden = !user;
   if (adminNavLink) adminNavLink.hidden = !isStaff;
   guestActions.forEach((el) => { el.hidden = Boolean(user); });
-  if (userAction) userAction.hidden = !user;
-  if (userName && user) {
-    userName.textContent = user.full_name;
-    userName.title = `${user.full_name} · ${user.email}`;
+  userActions.forEach((el) => { el.hidden = !user; });
+  if (user) {
+    userNames.forEach((el) => {
+      el.textContent = user.full_name;
+      el.title = `${user.full_name} · ${user.email}`;
+    });
   }
 }
 
 getMe().then(renderSession).catch(() => renderSession(null));
 window.addEventListener("auth:changed", (event) => renderSession(event.detail));
 
-logoutButton?.addEventListener("click", async () => {
-  const ok = await showConfirm({
-    title: t("js.modal.sign_out"),
-    message: t("js.auth.confirm_logout"),
-    confirmLabel: t("js.auth.yes"),
-    cancelLabel: t("js.modal.cancel"),
+logoutButtons.forEach((button) => {
+  button.addEventListener("click", async () => {
+    const ok = await showConfirm({
+      title: t("js.modal.sign_out"),
+      message: t("js.auth.confirm_logout"),
+      confirmLabel: t("js.auth.yes"),
+      cancelLabel: t("js.modal.cancel"),
+    });
+    if (!ok) return;
+    setBusy(button, true, t("js.auth.signing_out"));
+    try {
+      await request("/api/auth/logout", { method: "POST" });
+      await refreshMe();
+      window.location.href = "/register";
+    } catch (error) {
+      button.title = error.message;
+    } finally {
+      setBusy(button, false);
+    }
   });
-  if (!ok) return;
-  setBusy(logoutButton, true, t("js.auth.signing_out"));
-  try {
-    await request("/api/auth/logout", { method: "POST" });
-    await refreshMe();
-    window.location.href = "/register";
-  } catch (error) {
-    logoutButton.title = error.message;
-  } finally {
-    setBusy(logoutButton, false);
-  }
 });

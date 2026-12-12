@@ -17,7 +17,7 @@ import getpass
 import json
 import re
 import sys
-from datetime import time
+from datetime import time, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -28,6 +28,7 @@ from app.db import SessionLocal
 from app.models import (
     ClassStatus,
     ExtraClass,
+    MediaAsset,
     MeetingAudience,
     NewsAudience,
     NewsPost,
@@ -256,6 +257,33 @@ def clean_catalog(hide_codes: list[str]) -> tuple[int, int, int]:
     return normalised, hidden, images_cleared
 
 
+def prune_media(older_than_days: int = 7) -> int:
+    """Delete stored images no news post points at any more.
+
+    Uploads live in the database, so without this a replaced or removed cover
+    still occupies storage forever. Young assets are kept because an editor may
+    have uploaded an image before saving the post.
+    """
+    cutoff = services.utcnow() - timedelta(days=older_than_days)
+    with SessionLocal() as db:
+        referenced = {
+            url.rsplit("/", 1)[-1]
+            for url in db.scalars(
+                select(NewsPost.image_url).where(NewsPost.image_url.is_not(None))
+            )
+            if url
+        }
+        stale = db.scalars(select(MediaAsset).where(MediaAsset.created_at < cutoff)).all()
+        removed = 0
+        for asset in stale:
+            if asset.token in referenced:
+                continue
+            db.delete(asset)
+            removed += 1
+        db.commit()
+    return removed
+
+
 def _prompt_password() -> str:
     password = getpass.getpass("Password: ")
     if len(password) < 8:
@@ -294,6 +322,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Club code to unpublish; repeat the flag for several clubs",
     )
 
+    prune_parser = subparsers.add_parser(
+        "prune-media", help="Delete uploaded images no news post references"
+    )
+    prune_parser.add_argument(
+        "--older-than-days",
+        type=int,
+        default=7,
+        help="Keep assets younger than this many days (default: 7)",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "create-superadmin":
         user = create_superadmin(args.email, args.full_name, args.password or _prompt_password())
@@ -312,6 +350,9 @@ def main(argv: list[str] | None = None) -> int:
             f"Catalogue cleaned: {normalised} clubs normalised; "
             f"{hidden} clubs moved to draft; {images_cleared} dead news images removed"
         )
+    elif args.command == "prune-media":
+        removed = prune_media(args.older_than_days)
+        print(f"Media pruned: {removed} unused images deleted")
     return 0
 
 

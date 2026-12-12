@@ -68,6 +68,16 @@ The owner account must already have the `admin` or `superadmin` role. Edit
 `app/demo_clubs.json` to change the content; existing club codes are skipped, so the
 command is safe to run again.
 
+Uploaded covers live in the database, so remove the ones no news post references any more:
+
+```powershell
+python -m app.cli prune-media --older-than-days 7
+```
+
+Images younger than the threshold are kept, in case an editor uploaded a cover before
+saving the post. Run it from time to time (for example from a scheduled job) to keep the
+table from growing.
+
 Environment variables (all optional locally):
 
 | Variable                  | Default              | Purpose                                  |
