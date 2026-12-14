@@ -410,6 +410,10 @@ async def add_security_headers(
 ) -> Response:
     response = await call_next(request)
     path = request.url.path
+    # Static files keep stable names across deploys, so a browser that caches
+    # them heuristically can render fresh HTML with stale CSS or JS. Force a
+    # conditional revalidation on every load; the ETag still makes it cheap.
+    response.headers.setdefault("Cache-Control", "no-cache")
     if _STATIC_PATH.match(path):
         # Static files are served via FastAPI's StaticFiles and already have
         # correct content types; CSP is still useful but skip frame guards so

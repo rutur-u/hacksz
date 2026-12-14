@@ -80,6 +80,12 @@ def test_stylesheet_is_served() -> None:
     assert response.headers["content-type"].startswith("text/css")
 
 
+def test_assets_and_pages_are_revalidated() -> None:
+    for path in ("/", "/static/css/style.css", "/static/js/site.js"):
+        response = client.get(path)
+        assert response.headers["cache-control"] == "no-cache", path
+
+
 def test_panda_favicon_is_served() -> None:
     response = client.get("/")
     assert response.status_code == 200
