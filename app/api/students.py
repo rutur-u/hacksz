@@ -77,9 +77,24 @@ def list_students(
 def get_student(
     student_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
+    actor: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
 ) -> schemas.StudentOut:
     user = db.scalar(select(User).where(User.id == student_id, User.role == Role.STUDENT))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+    if actor.role != Role.SUPERADMIN:
+        # Mirrors list_students: admins only see students from their own clubs,
+        # so a guessed id must not reveal another club's member.
+        shared_club = db.scalar(
+            select(ClassMembership.id).where(
+                ClassMembership.user_id == user.id,
+                ClassMembership.class_id.in_(
+                    select(ExtraClass.id).where(ExtraClass.created_by_id == actor.id)
+                ),
+            )
+        )
+        if shared_club is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Student not found"
+            )
     return _row(user)

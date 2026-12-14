@@ -111,7 +111,9 @@ def test_staff_can_list_and_filter_students(
     bob = register(
         email="bob@uni.edu", full_name="Bob Stone", student_number="202600456"
     )
-    register(email="cara@uni.edu", full_name="Cara Diaz", student_number="202600789")
+    cara = register(
+        email="cara@uni.edu", full_name="Cara Diaz", student_number="202600789"
+    )
 
     login(superadmin.email, "rootpass123")
     course = client.post(
@@ -150,3 +152,7 @@ def test_staff_can_list_and_filter_students(
     assert filtered["total"] == 1
     assert filtered["items"][0]["email"] == "bob@uni.edu"
     assert filtered["items"][0]["profile"]["student_number"] == "202600456"
+
+    # A known id outside the admin's clubs must look missing, not readable.
+    assert client.get(f"/api/students/{bob['id']}").status_code == 200
+    assert client.get(f"/api/students/{cara['id']}").status_code == 404
