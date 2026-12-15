@@ -107,6 +107,12 @@ class StudentOut(BaseModel):
     profile: StudentProfileOut | None = None
 
 
+class PasswordResetOut(BaseModel):
+    """The one-time password an administrator hands to the account holder."""
+
+    password: str
+
+
 class StudentList(BaseModel):
     items: list[StudentOut]
     total: int

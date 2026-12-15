@@ -203,3 +203,30 @@ def test_successful_login_clears_the_failure_budget(
         ).status_code
         == 429
     )
+
+
+def test_only_superadmin_can_reset_a_password(
+    client: TestClient,
+    register: Callable[..., dict[str, object]],
+    login: Callable[[str, str], None],
+    superadmin: User,
+    admin_user: User,
+) -> None:
+    anna = register(email="reset@uni.edu", password="oldpass123", full_name="Reset Tester")
+
+    login(admin_user.email, "staffpass123")
+    denied = client.post(f"/api/students/{anna['id']}/reset-password")
+    assert denied.status_code == 403
+
+    login(superadmin.email, "rootpass123")
+    issued = client.post(f"/api/students/{anna['id']}/reset-password")
+    assert issued.status_code == 200, issued.text
+    password = issued.json()["password"]
+    assert len(password) == 14
+    assert client.post("/api/students/9999/reset-password").status_code == 404
+
+    old = client.post(
+        "/api/auth/login", json={"identifier": "reset@uni.edu", "password": "oldpass123"}
+    )
+    assert old.status_code == 401
+    login("reset@uni.edu", password)

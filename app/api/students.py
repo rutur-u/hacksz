@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import schemas
+from app import schemas, services
 from app.api.deps import require_roles
 from app.db import get_db
 from app.models import ClassMembership, ExtraClass, Role, StudentProfile, User
@@ -98,3 +98,19 @@ def get_student(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Student not found"
             )
     return _row(user)
+
+
+@router.post("/{student_id}/reset-password", response_model=schemas.PasswordResetOut)
+def reset_student_password(
+    student_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(Role.SUPERADMIN)),
+) -> schemas.PasswordResetOut:
+    """Superadmin-only: issue a one-time password and drop older sessions."""
+    try:
+        password = services.reset_user_password(db, student_id, actor)
+    except services.UserNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Student not found"
+        ) from exc
+    return schemas.PasswordResetOut(password=password)

@@ -5,6 +5,8 @@ Routers stay thin; anything that must hold true regardless of the caller lives h
 
 from __future__ import annotations
 
+import secrets
+
 from datetime import datetime, time
 
 from sqlalchemy import select
@@ -33,6 +35,10 @@ from app.models import (
     utcnow,
 )
 from app.security import hash_password, hash_token, new_session_token, verify_password
+
+# Ambiguous characters (0/O, 1/l/I) are left out so a password read out loud
+# by an administrator is not mistyped.
+_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 class ServiceError(Exception):
@@ -297,6 +303,36 @@ def revoke_session(db: Session, token: str) -> None:
         entity_id=session.id,
     )
     db.commit()
+
+
+def reset_user_password(db: Session, user_id: int, actor: User) -> str:
+    """Give the account a fresh random password and sign its older sessions out.
+
+    There is no mail delivery in this project, so a superadmin hands the new
+    password to the person directly; it is shown once in the admin panel.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise UserNotFound(user_id)
+    password = "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(14))
+    user.password_hash = hash_password(password)
+    now = utcnow()
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None)
+        )
+    ).all()
+    for session in sessions:
+        session.revoked_at = now
+    log_event(
+        db,
+        actor_id=actor.id,
+        action="user.password_reset",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    return password
 
 
 def submit_admin_application(

@@ -833,6 +833,7 @@ async function loadStudents(button = null) {
           <p>${escapeHtml(student.email)}</p>
           <p class="muted">${escapeHtml(tf("js.admin.user_id", { id: student.id }))}${student.profile?.student_number ? ` · ${escapeHtml(student.profile.student_number)}` : ""}${student.profile?.faculty ? ` · ${escapeHtml(student.profile.faculty)}` : ""}${student.profile?.study_year ? ` · ${escapeHtml(tf("js.admin.year", { year: student.profile.study_year }))}` : ""}</p>
         </div>
+        ${isSuperadmin ? `<button class="btn btn-ghost btn-sm" type="button" data-action="reset-password" data-id="${student.id}">${escapeHtml(t("js.admin.reset_password"))}</button>` : ""}
       </article>`).join("") : state(t("js.admin.no_students"), "empty");
   } catch (error) {
     studentList.innerHTML = state(error.message, "error");
@@ -844,6 +845,21 @@ async function loadStudents(button = null) {
 document.querySelector("#student-search").addEventListener("submit", (event) => {
   event.preventDefault();
   loadStudents(event.submitter);
+});
+
+studentList.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-action='reset-password']");
+  if (!button) return;
+  if (!window.confirm(t("js.admin.reset_password_confirm"))) return;
+  setBusy(button, true, t("js.admin.saving"));
+  try {
+    const data = await request(`/api/students/${button.dataset.id}/reset-password`, { method: "POST" });
+    window.alert(tf("js.admin.reset_password_done", { password: data.password }));
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 async function loadApplications() {
