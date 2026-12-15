@@ -10,6 +10,12 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_api_schema_is_not_public() -> None:
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
 def test_home_page_renders() -> None:
     response = client.get("/")
     assert response.status_code == 200

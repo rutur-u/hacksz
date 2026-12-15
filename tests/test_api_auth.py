@@ -156,3 +156,50 @@ def test_staff_can_list_and_filter_students(
     # A known id outside the admin's clubs must look missing, not readable.
     assert client.get(f"/api/students/{bob['id']}").status_code == 200
     assert client.get(f"/api/students/{cara['id']}").status_code == 404
+
+
+def test_login_locks_one_account_without_blocking_others(client: TestClient) -> None:
+    payload = {"identifier": "target@uni.edu", "password": "wrong-password"}
+    for _ in range(5):
+        assert client.post("/api/auth/login", json=payload).status_code == 401
+
+    blocked = client.post("/api/auth/login", json=payload)
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"]
+
+    # Locking one identifier must not lock the whole site.
+    other = client.post(
+        "/api/auth/login",
+        json={"identifier": "someone-else@uni.edu", "password": "wrong-password"},
+    )
+    assert other.status_code == 401
+
+
+def test_successful_login_clears_the_failure_budget(
+    client: TestClient,
+    register: Callable[..., dict[str, object]],
+) -> None:
+    register(email="limit@uni.edu", password="secret123", full_name="Limit Tester")
+    for _ in range(3):
+        client.post(
+            "/api/auth/login",
+            json={"identifier": "limit@uni.edu", "password": "nope"},
+        )
+    ok = client.post(
+        "/api/auth/login",
+        json={"identifier": "limit@uni.edu", "password": "secret123"},
+    )
+    assert ok.status_code == 200
+    for _ in range(5):
+        client.post(
+            "/api/auth/login",
+            json={"identifier": "limit@uni.edu", "password": "nope"},
+        )
+    # Five fresh failures still fit before the sixth is refused.
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"identifier": "limit@uni.edu", "password": "nope"},
+        ).status_code
+        == 429
+    )

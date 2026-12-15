@@ -230,6 +230,34 @@ def test_admins_manage_news_only_for_their_clubs(
     assert own_post.status_code == 201, own_post.text
 
 
+def test_managed_scope_requires_authentication(client: TestClient) -> None:
+    assert client.get("/api/classes?scope=managed").status_code == 401
+
+
+def test_campus_news_belongs_to_its_author(
+    client: TestClient,
+    superadmin: User,
+    admin_user: User,
+    login: Callable[[str, str], None],
+) -> None:
+    login(superadmin.email, "rootpass123")
+    created = client.post(
+        "/api/news",
+        json={"title": "Campus announcement", "body": "Open to everyone."},
+    )
+    assert created.status_code == 201, created.text
+    news_id = created.json()["id"]
+
+    login(admin_user.email, "staffpass123")
+    hijack = client.patch(f"/api/news/{news_id}", json={"title": "Hijack"})
+    assert hijack.status_code == 403
+    assert client.delete(f"/api/news/{news_id}").status_code == 403
+
+    # The author still owns it, and a superadmin may step in.
+    login(superadmin.email, "rootpass123")
+    assert client.patch(f"/api/news/{news_id}", json={"title": "Updated"}).status_code == 200
+
+
 def test_my_classes_lists_joined_clubs(
     client: TestClient,
     register: Callable[..., dict[str, object]],

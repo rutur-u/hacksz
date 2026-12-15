@@ -59,6 +59,16 @@ class ApplicationNotFound(ServiceError):
     pass
 
 
+class NotNewsAuthor(ServiceError):
+    """Campus news may only be changed by its author or a superadmin."""
+
+    def __init__(self, news_id: int) -> None:
+        super().__init__(
+            f"Campus news {news_id} can only be changed by its author or a superadmin"
+        )
+        self.news_id = news_id
+
+
 class ApplicationAlreadyDecided(ServiceError):
     pass
 
@@ -831,6 +841,12 @@ def _validate_news_scope(
         raise ClassNotFound(class_id)
 
 
+def _ensure_campus_news_author(post: NewsPost, actor: User) -> None:
+    """Campus news belongs to the staff member who wrote it."""
+    if actor.role != Role.SUPERADMIN and post.author_id != actor.id:
+        raise NotNewsAuthor(post.id)
+
+
 def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPost:
     _validate_news_scope(db, payload.class_id, payload.audience)
     if payload.class_id is not None:
@@ -877,6 +893,8 @@ def update_news(
     }
     class_id = changes.get("class_id", post.class_id)
     audience = changes.get("audience", post.audience)
+    if post.class_id is None:
+        _ensure_campus_news_author(post, actor)
     _validate_news_scope(db, class_id, audience)
     for scope_id in {post.class_id, class_id}:
         if scope_id is not None:
@@ -910,6 +928,8 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
         raise NewsNotFound(news_id)
     if post.class_id is not None:
         ensure_can_manage(db.get(ExtraClass, post.class_id), actor)
+    else:
+        _ensure_campus_news_author(post, actor)
 
     log_event(
         db,

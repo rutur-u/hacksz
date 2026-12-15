@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -14,6 +15,38 @@ from app.db import get_db
 from app.models import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Per-account lockout. The proxy-level limiter in app.main counts requests per
+# IP, but that key is spoofable through X-Forwarded-For, so a targeted password
+# guess can dodge it. Counting failures against the identifier itself closes
+# that gap: rotating IPs no longer resets the budget.
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_FAILURE_WINDOW_SECONDS = 300.0
+_login_failures: dict[str, list[float]] = {}
+
+
+def _failed_logins(identifier: str) -> list[float]:
+    """Failures for this identifier inside the window, pruned in place."""
+    key = identifier.strip().lower()
+    now = time.monotonic()
+    attempts = [
+        stamp
+        for stamp in _login_failures.get(key, [])
+        if now - stamp < LOGIN_FAILURE_WINDOW_SECONDS
+    ]
+    if attempts:
+        _login_failures[key] = attempts
+    else:
+        _login_failures.pop(key, None)
+    return attempts
+
+
+def _too_many_attempts() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Too many sign-in attempts. Try again later.",
+        headers={"Retry-After": str(int(LOGIN_FAILURE_WINDOW_SECONDS))},
+    )
 
 
 @router.post("/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED)
@@ -39,12 +72,20 @@ def login(
     response: Response,
     db: Session = Depends(get_db),
 ) -> User:
-    user = services.authenticate(db, str(payload.identifier), payload.password)
+    identifier = str(payload.identifier)
+    failures = _failed_logins(identifier)
+    if len(failures) >= LOGIN_FAILURE_LIMIT:
+        raise _too_many_attempts()
+
+    user = services.authenticate(db, identifier, payload.password)
     if user is None:
+        failures.append(time.monotonic())
+        _login_failures[identifier.strip().lower()] = failures
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/username or password",
         )
+    _login_failures.pop(identifier.strip().lower(), None)
 
     token, expires_at = services.create_session(db, user)
     max_age = int(SESSION_TTL.total_seconds())

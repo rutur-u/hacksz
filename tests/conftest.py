@@ -10,10 +10,19 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api import auth as auth_api
 from app.db import Base, get_db
-from app.main import app
+from app.main import app, reset_rate_limits
 from app.models import Role, User, UserStatus
 from app.security import hash_password
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_limits() -> Iterator[None]:
+    """Login counters live in process memory, so keep tests order-independent."""
+    reset_rate_limits()
+    auth_api._login_failures.clear()
+    yield
 
 
 @pytest.fixture()
