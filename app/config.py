@@ -42,3 +42,8 @@ BOOTSTRAP_ADMIN_NAME = os.getenv("BOOTSTRAP_ADMIN_NAME", "Administrator").strip(
 # Off by default: production databases must not be filled by a redeploy.
 SEED_DEMO = os.getenv("SEED_DEMO", "0") == "1"
 SEED_DEMO_PASSWORD = os.getenv("SEED_DEMO_PASSWORD", "demo12345")
+
+# Interactive API docs (/docs, /openapi.json). Off by default so a public
+# deployment does not advertise every route; turn on locally with
+# EXPOSE_API_DOCS=1 when you need the schema.
+EXPOSE_API_DOCS = os.getenv("EXPOSE_API_DOCS", "0") == "1"

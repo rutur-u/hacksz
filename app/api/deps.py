@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -38,11 +39,13 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if user is None or user.status != UserStatus.ACTIVE:
         raise unauthorized
 
-    session.last_used_at = utcnow()
-    db.commit()
+    # Touch the session at most once every five minutes: every authenticated
+    # request would otherwise produce its own write transaction.
+    now = utcnow()
+    if session.last_used_at is None or now - session.last_used_at > timedelta(minutes=5):
+        session.last_used_at = now
+        db.commit()
     return user
-
-
 def require_roles(*roles: Role) -> Callable[..., User]:
     """Dependency factory: only the listed roles may reach the endpoint."""
 

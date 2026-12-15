@@ -10,6 +10,12 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_api_schema_is_not_public() -> None:
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
 def test_home_page_renders() -> None:
     response = client.get("/")
     assert response.status_code == 200
@@ -78,6 +84,12 @@ def test_stylesheet_is_served() -> None:
     response = client.get("/static/css/style.css")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/css")
+
+
+def test_assets_and_pages_are_revalidated() -> None:
+    for path in ("/", "/static/css/style.css", "/static/js/site.js"):
+        response = client.get(path)
+        assert response.headers["cache-control"] == "no-cache", path
 
 
 def test_panda_favicon_is_served() -> None:

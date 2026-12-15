@@ -5,6 +5,8 @@ Routers stay thin; anything that must hold true regardless of the caller lives h
 
 from __future__ import annotations
 
+import secrets
+
 from datetime import datetime, time
 
 from sqlalchemy import select
@@ -34,6 +36,10 @@ from app.models import (
 )
 from app.security import hash_password, hash_token, new_session_token, verify_password
 
+# Ambiguous characters (0/O, 1/l/I) are left out so a password read out loud
+# by an administrator is not mistyped.
+_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
 
 class ServiceError(Exception):
     """Base class for expected failures that routers translate into HTTP errors."""
@@ -57,6 +63,16 @@ class ApplicationAlreadyExists(ServiceError):
 
 class ApplicationNotFound(ServiceError):
     pass
+
+
+class NotNewsAuthor(ServiceError):
+    """Campus news may only be changed by its author or a superadmin."""
+
+    def __init__(self, news_id: int) -> None:
+        super().__init__(
+            f"Campus news {news_id} can only be changed by its author or a superadmin"
+        )
+        self.news_id = news_id
 
 
 class ApplicationAlreadyDecided(ServiceError):
@@ -287,6 +303,36 @@ def revoke_session(db: Session, token: str) -> None:
         entity_id=session.id,
     )
     db.commit()
+
+
+def reset_user_password(db: Session, user_id: int, actor: User) -> str:
+    """Give the account a fresh random password and sign its older sessions out.
+
+    There is no mail delivery in this project, so a superadmin hands the new
+    password to the person directly; it is shown once in the admin panel.
+    """
+    user = db.get(User, user_id)
+    if user is None:
+        raise UserNotFound(user_id)
+    password = "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(14))
+    user.password_hash = hash_password(password)
+    now = utcnow()
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None)
+        )
+    ).all()
+    for session in sessions:
+        session.revoked_at = now
+    log_event(
+        db,
+        actor_id=actor.id,
+        action="user.password_reset",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    return password
 
 
 def submit_admin_application(
@@ -831,6 +877,12 @@ def _validate_news_scope(
         raise ClassNotFound(class_id)
 
 
+def _ensure_campus_news_author(post: NewsPost, actor: User) -> None:
+    """Campus news belongs to the staff member who wrote it."""
+    if actor.role != Role.SUPERADMIN and post.author_id != actor.id:
+        raise NotNewsAuthor(post.id)
+
+
 def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPost:
     _validate_news_scope(db, payload.class_id, payload.audience)
     if payload.class_id is not None:
@@ -877,6 +929,8 @@ def update_news(
     }
     class_id = changes.get("class_id", post.class_id)
     audience = changes.get("audience", post.audience)
+    if post.class_id is None:
+        _ensure_campus_news_author(post, actor)
     _validate_news_scope(db, class_id, audience)
     for scope_id in {post.class_id, class_id}:
         if scope_id is not None:
@@ -910,6 +964,8 @@ def delete_news(db: Session, news_id: int, actor: User) -> None:
         raise NewsNotFound(news_id)
     if post.class_id is not None:
         ensure_can_manage(db.get(ExtraClass, post.class_id), actor)
+    else:
+        _ensure_campus_news_author(post, actor)
 
     log_event(
         db,

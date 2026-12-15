@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import schemas
+from app import schemas, services
 from app.api.deps import require_roles
 from app.db import get_db
 from app.models import ClassMembership, ExtraClass, Role, StudentProfile, User
@@ -77,9 +77,40 @@ def list_students(
 def get_student(
     student_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
+    actor: User = Depends(require_roles(Role.ADMIN, Role.SUPERADMIN)),
 ) -> schemas.StudentOut:
     user = db.scalar(select(User).where(User.id == student_id, User.role == Role.STUDENT))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+    if actor.role != Role.SUPERADMIN:
+        # Mirrors list_students: admins only see students from their own clubs,
+        # so a guessed id must not reveal another club's member.
+        shared_club = db.scalar(
+            select(ClassMembership.id).where(
+                ClassMembership.user_id == user.id,
+                ClassMembership.class_id.in_(
+                    select(ExtraClass.id).where(ExtraClass.created_by_id == actor.id)
+                ),
+            )
+        )
+        if shared_club is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Student not found"
+            )
     return _row(user)
+
+
+@router.post("/{student_id}/reset-password", response_model=schemas.PasswordResetOut)
+def reset_student_password(
+    student_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(Role.SUPERADMIN)),
+) -> schemas.PasswordResetOut:
+    """Superadmin-only: issue a one-time password and drop older sessions."""
+    try:
+        password = services.reset_user_password(db, student_id, actor)
+    except services.UserNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Student not found"
+        ) from exc
+    return schemas.PasswordResetOut(password=password)

@@ -32,6 +32,7 @@ from app.config import (
     BOOTSTRAP_ADMIN_EMAIL,
     BOOTSTRAP_ADMIN_NAME,
     BOOTSTRAP_ADMIN_PASSWORD,
+    EXPOSE_API_DOCS,
     GOATCOUNTER_CODE,
     SEED_DEMO,
     SEED_DEMO_PASSWORD,
@@ -294,6 +295,11 @@ app = FastAPI(
     lifespan=lifespan,
     dependencies=[Depends(_load_analytics_code)],
     default_response_class=UTF8JSONResponse,
+    # The schema is useful locally but tells strangers which routes exist, so
+    # it is hidden unless EXPOSE_API_DOCS=1 is set explicitly.
+    docs_url="/docs" if EXPOSE_API_DOCS else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if EXPOSE_API_DOCS else None,
 )
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(api_router)
@@ -307,6 +313,11 @@ async def class_not_owner(_: Request, exc: services.NotClassOwner) -> JSONRespon
 @app.exception_handler(services.InvalidOwner)
 async def invalid_class_owner(_: Request, exc: services.InvalidOwner) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(services.NotNewsAuthor)
+async def news_not_author(_: Request, exc: services.NotNewsAuthor) -> JSONResponse:
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 
 @app.get("/media/{token}", include_in_schema=False)
@@ -371,6 +382,11 @@ async def _record_login_failure(bucket: str) -> None:
         timestamps.append(now)
 
 
+def reset_rate_limits() -> None:
+    """Drop the in-memory login counters; used by tests and after an incident."""
+    _rate_buckets.clear()
+
+
 # ---------------------------------------------------------------------------
 # Middlewares
 # ---------------------------------------------------------------------------
@@ -410,6 +426,10 @@ async def add_security_headers(
 ) -> Response:
     response = await call_next(request)
     path = request.url.path
+    # Static files keep stable names across deploys, so a browser that caches
+    # them heuristically can render fresh HTML with stale CSS or JS. Force a
+    # conditional revalidation on every load; the ETag still makes it cheap.
+    response.headers.setdefault("Cache-Control", "no-cache")
     if _STATIC_PATH.match(path):
         # Static files are served via FastAPI's StaticFiles and already have
         # correct content types; CSP is still useful but skip frame guards so
@@ -466,7 +486,7 @@ async def rate_limit_login(
                 headers={"Retry-After": "60"},
             )
         response = await call_next(request)
-        if response.status_code >= 400:
+        if response.status_code == 401:
             await _record_login_failure(bucket)
         return response
     return await call_next(request)
@@ -499,12 +519,19 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
             },
         )
     if exc.status_code == 405:
-        return JSONResponse(status_code=405, content={"detail": exc.detail})
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        return JSONResponse(
+            status_code=405, content={"detail": exc.detail}, headers=exc.headers
+        )
+    return JSONResponse(
+        status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
+    )
 
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> Response:
+    if request.url.path.startswith("/api/"):
+        # JSON clients must not receive an HTML error page.
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
     locale = getattr(request.state, "locale", None) or i18n.DEFAULT_LOCALE
     return templates.TemplateResponse(
         request=request,

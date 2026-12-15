@@ -186,6 +186,10 @@ def list_classes(
         stmt = stmt.where(ExtraClass.status == ClassStatus.PUBLISHED)
 
     if scope == "managed":
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+            )
         if not _is_staff(user):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Staff access required"
