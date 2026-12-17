@@ -1,4 +1,4 @@
-import { WEEKDAYS, escapeHtml, formatStatus, formatTime, getMe, localizeList, request, state, t } from "./api.js";
+import { WEEKDAYS, escapeHtml, formatDate, formatStatus, formatTime, getMe, localizeList, request, state, t } from "./api.js";
 
 const mount = document.querySelector("#my-classes");
 const toggle = document.querySelector("#view-toggle");
@@ -37,6 +37,7 @@ function groupMeetingsByWeekday(classList) {
   const byDay = Object.fromEntries(ORDER.map((d) => [d, []]));
   for (const course of classList.items) {
     for (const meeting of course.meetings) {
+      if (meeting.date) continue;
       (byDay[meeting.weekday] || []).push({ course, meeting });
     }
   }
@@ -48,7 +49,7 @@ function groupMeetingsByWeekday(classList) {
 
 function calendarView(classList) {
   const byDay = groupMeetingsByWeekday(classList);
-  const hasAny = classList.items.some((c) => c.meetings.length);
+  const hasAny = classList.items.some((c) => c.meetings.some((m) => !m.date));
   if (!hasAny) {
     return `<section class="empty-panel"><h2>${escapeHtml(t("js.my.no_meetings"))}</h2><p>${escapeHtml(t("js.my.no_meetings_body"))}</p></section>`;
   }
@@ -74,11 +75,11 @@ function listView(classList) {
   if (!classList.items.length) return emptyState();
   const html = classList.items.map((course) => {
     const sorted = [...course.meetings].sort(
-      (a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
+      (a, b) => (a.date || "").localeCompare(b.date || "") || a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
     const meetings = sorted.length
       ? sorted.map((m) => `
         <li>
-          <strong>${escapeHtml(weekdayLong(m.weekday))}</strong>
+          <strong>${escapeHtml(m.date ? formatDate(`${m.date}T12:00:00`) : weekdayLong(m.weekday))}</strong>
           <span>${escapeHtml(formatTime(m.start_time))}–${escapeHtml(formatTime(m.end_time))}</span>
           ${m.room ? `<span>${escapeHtml(m.room)}</span>` : `<span class="muted">${escapeHtml(t("common.room_tbd"))}</span>`}
           ${m.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
@@ -92,7 +93,7 @@ function listView(classList) {
             ${course.viewer_role ? `<span class="pill pill-${escapeHtml(course.viewer_role)}">${escapeHtml(course.viewer_role === "member" ? t("js.my.member") : t("js.my.visitor"))}</span>` : ""}
             <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(formatStatus(course.status))}</span>
           </div>
-          <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}</p>
+          <p class="muted">${escapeHtml(course.teacher_name)}</p>
           <ul class="schedule-list">${meetings}</ul>
         </div>
       </article>`;

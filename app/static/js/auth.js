@@ -1,6 +1,7 @@
 import {
   escapeHtml,
   formatDate,
+  formatTime,
   getMe,
   refreshMe,
   request,
@@ -14,6 +15,7 @@ import {
 const forms = document.querySelector("#auth-forms");
 const account = document.querySelector("#account");
 const accountDetails = document.querySelector("#account-details");
+const myEvents = document.querySelector("#my-events");
 const applicationPanel = document.querySelector("#admin-application");
 const applicationHistory = document.querySelector("#application-history");
 const feedback = document.querySelector("#auth-feedback");
@@ -48,7 +50,7 @@ function togglePassword(btn) {
   const isVisible = input.type === "text";
   input.type = isVisible ? "password" : "text";
   btn.setAttribute("aria-pressed", String(!isVisible));
-  btn.setAttribute("aria-label", isVisible ? "Show password" : "Hide password");
+  btn.setAttribute("aria-label", isVisible ? t("auth.show_password") : t("auth.hide_password"));
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +109,7 @@ function renderAccount(session) {
   const rows = [
     detailRow(t("js.auth.name"), user.full_name),
     detailRow(t("js.auth.email"), user.email),
-    ...(user.username ? [detailRow("Username", user.username)] : []),
+    ...(user.username ? [detailRow(t("auth.username"), user.username)] : []),
     detailRow(t("js.auth.role"), user.role),
     detailRow(t("js.auth.account_status"), user.status),
     detailRow(t("js.auth.member_since"), formatDate(user.created_at)),
@@ -129,6 +131,41 @@ function renderAccount(session) {
   accountDetails.innerHTML = `<dl class="profile-grid">${rows.join("")}</dl>`;
 }
 
+function localDateString() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+async function loadMyEvents() {
+  myEvents.innerHTML = state(t("js.my.checking"));
+  try {
+    const data = await request("/api/me/events");
+    if (!data.items.length) {
+      myEvents.innerHTML = `<p class="muted">${escapeHtml(t("auth.my_events_empty"))}</p>`;
+      return;
+    }
+    const today = localDateString();
+    myEvents.innerHTML = `<div class="admin-list">${data.items.map((event) => {
+      const past = event.date < today;
+      return `
+        <article class="list-row">
+          <div class="list-row-main">
+            <div class="list-row-title">
+              <h3><a href="/classes/${event.class_id}">${escapeHtml(event.class_title)}</a></h3>
+              <span class="pill${past ? "" : " pill-published"}">${escapeHtml(t(past ? "auth.my_events_past" : "auth.my_events_upcoming"))}</span>
+            </div>
+            <p class="muted">${escapeHtml(event.date ? formatDate(`${event.date}T12:00:00`) : t(`weekday.${event.weekday}`))} · ${escapeHtml(formatTime(event.start_time))}–${escapeHtml(formatTime(event.end_time))}${event.room ? ` · ${escapeHtml(event.room)}` : ""}</p>
+            ${event.note ? `<p class="muted">${escapeHtml(event.note)}</p>` : ""}
+          </div>
+        </article>`;
+    }).join("")}</div>`;
+  } catch (error) {
+    myEvents.innerHTML = state(error.message, "error");
+  }
+}
+
 function renderSession(session) {
   const user = session?.user ?? null;
   forms.hidden = Boolean(user);
@@ -137,8 +174,10 @@ function renderSession(session) {
   adminCta.hidden = user?.role !== "student";
   if (user) {
     renderAccount(session);
+    loadMyEvents();
     if (user.role === "student") loadApplicationState();
   } else {
+    myEvents.innerHTML = "";
     applicationHistory.innerHTML = "";
     applicationNotice.hidden = true;
   }
@@ -245,7 +284,7 @@ registerForm.addEventListener("submit", async (event) => {
   if (!validateField(password)) ok = false;
 
   if (password.value !== confirm.value) {
-    showFieldError(confirm, "Passwords do not match.");
+    showFieldError(confirm, t("auth.passwords_mismatch"));
     ok = false;
   } else {
     validateField(confirm);

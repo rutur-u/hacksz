@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from datetime import date as date_cls
 from datetime import datetime, time, timezone
 
 from pydantic import (
@@ -172,7 +174,12 @@ class AdminGrantRequest(BaseModel):
 
 
 class MeetingCreate(BaseModel):
-    weekday: int = Field(ge=0, le=6, description="0 = Monday, 6 = Sunday")
+    weekday: int | None = Field(
+        default=None, ge=0, le=6, description="0 = Monday, 6 = Sunday; derived from date when set"
+    )
+    date: date_cls | None = Field(
+        default=None, description="Set for a one-off dated event; omit for a weekly slot"
+    )
     start_time: time
     end_time: time
     room: str | None = Field(default=None, max_length=80)
@@ -180,14 +187,19 @@ class MeetingCreate(BaseModel):
     audience: MeetingAudience = MeetingAudience.EVERYONE
 
     @model_validator(mode="after")
-    def _end_after_start(self) -> MeetingCreate:
+    def _normalise(self) -> MeetingCreate:
         if self.end_time <= self.start_time:
             raise ValueError("end_time must be later than start_time")
+        if self.date is not None:
+            self.weekday = self.date.weekday()
+        if self.weekday is None:
+            raise ValueError("weekday or date is required")
         return self
 
 
 class MeetingUpdate(BaseModel):
     weekday: int | None = Field(default=None, ge=0, le=6)
+    date: date_cls | None = None
     start_time: time | None = None
     end_time: time | None = None
     room: str | None = Field(default=None, max_length=80)
@@ -195,15 +207,89 @@ class MeetingUpdate(BaseModel):
     audience: MeetingAudience | None = None
 
 
+class MeetingBulkCreate(BaseModel):
+    """Create dated events across a date range, e.g. biweekly through a semester."""
+
+    start_date: date_cls
+    end_date: date_cls
+    weekdays: list[int] = Field(min_length=1, max_length=7)
+    start_time: time
+    end_time: time
+    interval_weeks: int = Field(default=1, ge=1, le=8)
+    room: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=500)
+    audience: MeetingAudience = MeetingAudience.EVERYONE
+
+    @model_validator(mode="after")
+    def _validate_range(self) -> MeetingBulkCreate:
+        if self.end_time <= self.start_time:
+            raise ValueError("end_time must be later than start_time")
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must not be earlier than start_date")
+        if (self.end_date - self.start_date).days > 400:
+            raise ValueError("The date range must not exceed 400 days")
+        if any(day < 0 or day > 6 for day in self.weekdays):
+            raise ValueError("weekdays must be between 0 and 6")
+        self.weekdays = sorted(set(self.weekdays))
+        return self
+
+
+class MeetingBulkOut(BaseModel):
+    created: int
+    skipped: int
+
+
 class MeetingOut(ORMModel):
     id: int
     class_id: int
+    weekday: int
+    date: date_cls | None = None
+    start_time: time
+    end_time: time
+    room: str | None
+    note: str | None
+    audience: MeetingAudience
+    signup_count: int = 0
+    viewer_signed_up: bool = False
+
+
+class SignupStateOut(BaseModel):
+    signed_up: bool
+    signup_count: int
+
+
+class MeetingSignupOut(ORMModel):
+    id: int
+    meeting_id: int
+    user_id: int
+    created_at: datetime
+    full_name: str
+    email: str
+
+
+class MeetingSignupList(BaseModel):
+    items: list[MeetingSignupOut]
+    total: int
+
+
+class MyEventOut(BaseModel):
+    meeting_id: int
+    class_id: int
+    class_title: str
+    date: date_cls | None = None
     weekday: int
     start_time: time
     end_time: time
     room: str | None
     note: str | None
     audience: MeetingAudience
+    signed_up_at: datetime
+    is_past: bool
+
+
+class MyEventList(BaseModel):
+    items: list[MyEventOut]
+    total: int
 
 
 class MeetingSeed(BaseModel):
@@ -239,6 +325,7 @@ class ClassCreate(BaseModel):
     age_min: int | None = Field(default=None, ge=0, le=100)
     age_max: int | None = Field(default=None, ge=0, le=100)
     status: ClassStatus = ClassStatus.DRAFT
+    images: list[str] | None = None
     meetings: list[MeetingSeed] = Field(default_factory=list)
     i18n: dict[str, dict[str, str]] | None = None
     owner_id: int | None = Field(
@@ -252,13 +339,6 @@ class ClassCreate(BaseModel):
             raise ValueError("age_min must be <= age_max")
         return self
 
-    @field_validator("meetings")
-    @classmethod
-    def _meetings_not_empty(cls, value: list[MeetingSeed]) -> list[MeetingSeed]:
-        if not value:
-            raise ValueError("At least one meeting (day + time) is required")
-        return value
-
     @field_validator("location")
     @classmethod
     def _location_not_blank(cls, value: str) -> str:
@@ -266,6 +346,33 @@ class ClassCreate(BaseModel):
         if not stripped:
             raise ValueError("Location is required")
         return stripped
+
+    @field_validator("images")
+    @classmethod
+    def _validate_images(cls, value: list[str] | None) -> list[str] | None:
+        return clean_image_urls(value)
+
+
+def clean_image_urls(value: list[str] | None) -> list[str] | None:
+    """Normalise club gallery URLs: absolute http(s) or a local /media path."""
+    if value is None:
+        return None
+    cleaned: list[str] = []
+    for raw in value:
+        url = raw.strip()
+        if not url:
+            continue
+        if not (
+            url.startswith("http://")
+            or url.startswith("https://")
+            or (url.startswith("/") and not url.startswith("//"))
+        ):
+            raise ValueError("Each image must be an absolute URL or begin with /")
+        if url not in cleaned:
+            cleaned.append(url)
+    if len(cleaned) > 12:
+        raise ValueError("A club can have at most 12 images")
+    return cleaned or None
 
 
 class ClassUpdate(BaseModel):
@@ -279,6 +386,7 @@ class ClassUpdate(BaseModel):
     age_min: int | None = Field(default=None, ge=0, le=100)
     age_max: int | None = Field(default=None, ge=0, le=100)
     status: ClassStatus | None = None
+    images: list[str] | None = None
     i18n: dict[str, dict[str, str]] | None = None
     owner_id: int | None = None
 
@@ -291,6 +399,11 @@ class ClassUpdate(BaseModel):
         if not stripped:
             raise ValueError("Location is required")
         return stripped
+
+    @field_validator("images")
+    @classmethod
+    def _validate_images(cls, value: list[str] | None) -> list[str] | None:
+        return clean_image_urls(value)
 
 
 class ClassOut(ORMModel):
@@ -306,6 +419,7 @@ class ClassOut(ORMModel):
     age_min: int | None
     age_max: int | None
     status: ClassStatus
+    images: list[str] | None = None
     created_by_id: int | None
     created_by_name: str | None = None
     member_count: int = 0
@@ -353,6 +467,22 @@ class MembershipList(BaseModel):
     total: int
 
 
+_INLINE_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def validate_body_images(body: str) -> str:
+    """Inline news images use ![alt](url); only http(s) or local / URLs are allowed."""
+    for match in _INLINE_IMAGE_RE.finditer(body):
+        url = match.group(1)
+        if not (
+            url.startswith("http://")
+            or url.startswith("https://")
+            or (url.startswith("/") and not url.startswith("//"))
+        ):
+            raise ValueError("Inline image URLs must be absolute or begin with /")
+    return body
+
+
 class NewsCreate(BaseModel):
     title: str = Field(min_length=3, max_length=160)
     body: str = Field(min_length=10, max_length=20000)
@@ -369,6 +499,11 @@ class NewsCreate(BaseModel):
         if self.audience == NewsAudience.MEMBERS and self.class_id is None:
             raise ValueError("class_id is required for members-only news")
         return self
+
+    @field_validator("body")
+    @classmethod
+    def _check_inline_images(cls, value: str) -> str:
+        return validate_body_images(value)
 
     @field_validator("image_url")
     @classmethod
@@ -390,6 +525,13 @@ class NewsUpdate(BaseModel):
     audience: NewsAudience | None = None
     pinned: bool | None = None
     i18n: dict[str, dict[str, str]] | None = None
+
+    @field_validator("body")
+    @classmethod
+    def _check_inline_images(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return validate_body_images(value)
 
 
 class NewsOut(ORMModel):

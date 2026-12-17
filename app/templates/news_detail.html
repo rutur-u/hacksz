@@ -19,6 +19,27 @@
   const newsId = Number("{{ news_id }}");
   const url = `/api/news/${newsId}`;
 
+  // Render plain text safely, turning ![alt](url) tokens into inline figures.
+  function renderNewsBody(text) {
+    const token = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+    let html = "";
+    let last = 0;
+    let match;
+    while ((match = token.exec(text))) {
+      html += escapeHtml(text.slice(last, match.index)).replace(/\n/g, "<br>");
+      const alt = match[1];
+      const src = match[2];
+      if (/^(https?:\/\/|\/(?!\/))/.test(src)) {
+        html += `<figure class="news-inline-figure"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"></figure>`;
+      } else {
+        html += escapeHtml(match[0]);
+      }
+      last = token.lastIndex;
+    }
+    html += escapeHtml(text.slice(last)).replace(/\n/g, "<br>");
+    return html;
+  }
+
   async function load() {
     try {
       const post = await request(url);
@@ -44,7 +65,7 @@
           <time datetime="${escapeHtml(post.published_at)}">${escapeHtml(timeAgo(post.published_at))}</time>
         </p>
         <div class="news-detail-body">
-          ${localizedBody.replace(/\n/g, "<br>")}
+          ${renderNewsBody(localizedBody)}
         </div>
         ${post.class_id
           ? `<p class="news-detail-link"><a href="/classes/${post.class_id}">${escapeHtml(t('news.open_club'))} →</a></p>`

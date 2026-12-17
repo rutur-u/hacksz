@@ -8,6 +8,7 @@ from app.api import (
     admins,
     auth,
     classes,
+    me,
     news,
     students,
     upload,
@@ -15,6 +16,7 @@ from app.api import (
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(auth.router)
+api_router.include_router(me.router)
 api_router.include_router(admin_settings.router)
 api_router.include_router(admin_applications.router)
 api_router.include_router(students.router)

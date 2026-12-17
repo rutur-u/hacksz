@@ -47,7 +47,6 @@ function classCard(course) {
     <article class="catalogue-card">
       <div class="catalogue-card-head">
         <div>
-          <p class="card-eyebrow">${escapeHtml(course.code)}</p>
           <h2><a href="/classes/${course.id}">${escapeHtml(course.title)}</a></h2>
         </div>
         ${course.category ? categoryBadge(course.category) : ""}
@@ -94,7 +93,7 @@ function populateCategories(selected) {
 
 function scoreCourse(course, tokens) {
   const title = String(course.title ?? "").toLowerCase();
-  const haystack = [title, course.code, course.description, course.teacher_name, course.category]
+  const haystack = [title, course.description, course.teacher_name, course.category]
     .map((value) => String(value ?? "").toLowerCase())
     .join(" ");
   let total = 0;
