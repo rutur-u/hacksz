@@ -1,6 +1,7 @@
 import {
   WEEKDAYS,
   escapeHtml,
+  formatDate,
   formatStatus,
   formatTime,
   getMe,
@@ -20,9 +21,38 @@ let course = null;
 let session = null;
 let joinMessage = "";
 let leaveMessage = "";
+let eventMessage = "";
 
 function roleLabel(role) {
   return role === "member" ? t("js.my.member") : t("js.my.visitor");
+}
+
+function localDateString() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function signupControl(meeting) {
+  const past = meeting.date < localDateString();
+  const count = Number(meeting.signup_count || 0);
+  const countLabel = tf("js.detail.signups_count", { count });
+  if (past) {
+    return `<span class="pill">${escapeHtml(t("js.detail.event_past"))}</span>
+      <span class="muted">${escapeHtml(countLabel)}</span>`;
+  }
+  if (!session?.user) {
+    const next = encodeURIComponent(`/classes/${classId}`);
+    return `<a class="btn btn-ghost btn-sm" href="/register?next=${next}#login">${escapeHtml(t("js.detail.signin_event"))}</a>
+      <span class="muted">${escapeHtml(countLabel)}</span>`;
+  }
+  if (meeting.viewer_signed_up) {
+    return `<button class="btn btn-ghost btn-sm" type="button" data-event-cancel="${meeting.id}">${escapeHtml(t("js.detail.cancel_signup"))}</button>
+      <span class="muted">${escapeHtml(countLabel)}</span>`;
+  }
+  return `<button class="btn btn-primary btn-sm" type="button" data-event-signup="${meeting.id}">${escapeHtml(t("js.detail.signup"))}</button>
+    <span class="muted">${escapeHtml(countLabel)}</span>`;
 }
 
 function joinArea() {
@@ -50,13 +80,22 @@ function joinArea() {
 }
 
 function render() {
-  const meetings = [...course.meetings].sort((a, b) =>
-    a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
+  const allMeetings = course.meetings || [];
+  const meetings = allMeetings
+    .filter((meeting) => !meeting.date)
+    .sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
+  const events = allMeetings
+    .filter((meeting) => meeting.date)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
+  const gallery = (course.images || []).map((url) => `
+    <figure class="class-gallery-item">
+      <img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async">
+    </figure>`).join("");
   mount.innerHTML = `
     <article class="class-detail-card">
       <header class="class-detail-header">
         <div>
-          <p class="eyebrow">${escapeHtml(course.code)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}</p>
+          ${course.category ? `<p class="eyebrow">${escapeHtml(course.category)}</p>` : ""}
           <h1>${escapeHtml(course.title)}</h1>
           <p class="lead">${escapeHtml(tf("js.classes.led_by", { name: course.teacher_name }))}</p>
         </div>
@@ -66,6 +105,7 @@ function render() {
         <section aria-labelledby="about-class">
           <h2 id="about-class">${escapeHtml(t("js.detail.about"))}</h2>
           <p class="pre-line">${escapeHtml(course.description || t("js.detail.no_description"))}</p>
+          ${gallery ? `<div class="class-gallery">${gallery}</div>` : ""}
           <p class="muted">${escapeHtml(course.capacity ? tf("js.detail.capacity", { count: course.capacity }) : t("js.detail.no_capacity"))}</p>
         </section>
         <aside class="join-panel" aria-label="${escapeHtml(t("js.detail.take_part"))}">
@@ -87,8 +127,42 @@ function render() {
               </li>`).join("")}
           </ul>` : state(t("js.detail.no_slots"), "empty")}
       </section>
+      ${events.length ? `
+        <section class="meeting-section event-section" aria-labelledby="event-title">
+          <h2 id="event-title">${escapeHtml(t("js.detail.events"))}</h2>
+          ${eventMessage ? state(eventMessage, "error") : ""}
+          <ul class="schedule-list event-list">
+            ${events.map((meeting) => `
+              <li class="event-item">
+                <div class="event-main">
+                  <strong>${escapeHtml(formatDate(`${meeting.date}T12:00:00`))}</strong>
+                  <span>${escapeHtml(WEEKDAYS[meeting.weekday])}, ${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</span>
+                  <span>${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
+                  ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
+                  ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
+                </div>
+                <div class="event-actions">${signupControl(meeting)}</div>
+              </li>`).join("")}
+          </ul>
+        </section>` : ""}
     </article>`;
   document.title = `${course.title} · smbuclubs`;
+}
+
+async function toggleSignup(button, meeting, signingUp) {
+  setBusy(button, true, t("js.detail.saving"));
+  eventMessage = "";
+  try {
+    const result = await request(
+      `/api/classes/${classId}/meetings/${meeting.id}/signup`,
+      { method: signingUp ? "POST" : "DELETE" },
+    );
+    meeting.viewer_signed_up = result.signed_up;
+    meeting.signup_count = result.signup_count;
+  } catch (error) {
+    eventMessage = error.message;
+  }
+  render();
 }
 
 async function join(button) {
@@ -127,7 +201,21 @@ mount.addEventListener("click", (event) => {
     return;
   }
   const leaveButton = event.target.closest("[data-leave-class]");
-  if (leaveButton) leave(leaveButton);
+  if (leaveButton) {
+    leave(leaveButton);
+    return;
+  }
+  const signupButton = event.target.closest("[data-event-signup]");
+  if (signupButton) {
+    const meeting = course?.meetings.find((item) => item.id === Number(signupButton.dataset.eventSignup));
+    if (meeting) toggleSignup(signupButton, meeting, true);
+    return;
+  }
+  const cancelButton = event.target.closest("[data-event-cancel]");
+  if (cancelButton) {
+    const meeting = course?.meetings.find((item) => item.id === Number(cancelButton.dataset.eventCancel));
+    if (meeting) toggleSignup(cancelButton, meeting, false);
+  }
 });
 
 async function load() {

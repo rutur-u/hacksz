@@ -2823,3 +2823,125 @@ html[data-theme="dark"] .catalogue-location-label {
 /* ---------- Home news: slim club-announcement cards ---------- */
 
 /* (old news-club-announcement CSS removed — superseded by .news-card grid above) */
+
+/* ---------- Club gallery, inline news images, events, admin editors ---------- */
+
+.class-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.class-gallery-item {
+  margin: 0;
+  width: 160px;
+  height: 160px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.class-gallery-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.news-inline-figure {
+  margin: 16px 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.news-inline-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.gallery-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.gallery-editor-item {
+  position: relative;
+  margin: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.gallery-editor-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gallery-editor-item .btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px 8px;
+  line-height: 1.2;
+}
+
+.body-image-row {
+  margin-top: 8px;
+  align-items: center;
+}
+
+.event-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.event-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.meeting-signups {
+  margin-top: 16px;
+}
+
+.bulk-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+@media (max-width: 640px) {
+  .class-gallery-item {
+    width: calc(50% - 6px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+}

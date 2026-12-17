@@ -26,6 +26,11 @@ const ownerField = document.querySelector("#class-owner-field");
 const ownerSelect = document.querySelector("#admin-class-owner");
 const meetingForm = document.querySelector("#meeting-form");
 const meetingList = document.querySelector("#meeting-list");
+const meetingSignups = document.querySelector("#meeting-signups");
+const meetingMode = document.querySelector("#meeting-mode");
+const meetingWeekdayField = document.querySelector("#meeting-weekday-field");
+const meetingDateField = document.querySelector("#meeting-date-field");
+const meetingBulkFields = document.querySelector("#meeting-bulk-fields");
 const membershipList = document.querySelector("#membership-list");
 const newsForm = document.querySelector("#news-form");
 const newsList = document.querySelector("#news-list");
@@ -57,6 +62,7 @@ async function loadOwners() {
   }
 }
 let classes = [];
+let classImages = [];
 let newsItems = [];
 let selectedClassId = null;
 let membershipSequence = 0;
@@ -142,10 +148,14 @@ function getScheduleMeetings() {
   scheduleBindings.forEach((input, weekday) => {
     if (!input.value) return;
     const [h, m] = input.value.split(":").map(Number);
+    const totalMinutes = h * 60 + m + 50;
+    const endTime = totalMinutes >= 24 * 60
+      ? "23:59"
+      : `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`;
     meetings.push({
       weekday,
       start_time: input.value,
-      end_time: `${String(h).padStart(2, "0")}:${String((m + 50) % 60).padStart(2, "0")}`,
+      end_time: endTime,
       room: null,
     });
   });
@@ -231,9 +241,9 @@ async function loadMyClasses() {
             <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
             ${creator}
           </div>
-          <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
+          <p class="muted">${escapeHtml(course.teacher_name)}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
           <p>${escapeHtml(course.description || "")}</p>
-          <p class="muted">${course.meetings.length} ${escapeHtml(t("admin.classes.schedule_slots"))} · ${escapeHtml(capacity)} ${escapeHtml(t("admin.classes.members"))}</p>
+          <p class="muted">${escapeHtml(tf(course.meetings.length === 1 ? "js.admin.schedule_entries_one" : "js.admin.schedule_entries_many", { count: course.meetings.length }))} · ${escapeHtml(capacity)} ${escapeHtml(t("admin.classes.members"))}</p>
         </div>
         <div class="row-actions">
           <a class="btn btn-ghost btn-sm" href="/classes/${course.id}">${escapeHtml(t("js.admin.view"))}</a>
@@ -248,7 +258,7 @@ async function loadMyClasses() {
 
 function renderClassOptions() {
   const options = classes.map((course) =>
-    `<option value="${course.id}">${escapeHtml(course.title)} (${escapeHtml(course.code)})</option>`).join("");
+    `<option value="${course.id}">${escapeHtml(course.title)}</option>`).join("");
   classSelect.innerHTML = options || `<option value="">${escapeHtml(t("js.admin.no_classes"))}</option>`;
   classSelect.disabled = !classes.length;
   classSelect.value = selectedClassId ? String(selectedClassId) : "";
@@ -258,6 +268,74 @@ function renderClassOptions() {
   newsClass.innerHTML = `<option value="">${escapeHtml(t("js.admin.no_related_class"))}</option>${options}`;
   newsClass.value = selected;
 }
+
+// ---------------------------------------------------------------------------
+// Club gallery images (upload or paste a URL, e.g. a WeChat QR code)
+// ---------------------------------------------------------------------------
+
+const classImageUrlInput = document.querySelector("#class-image-url");
+const classImageAddBtn = document.querySelector("#class-image-add");
+const classImageUploadBtn = document.querySelector("#class-image-upload");
+const classImageFileInput = document.querySelector("#class-image-file");
+const classImageStatus = document.querySelector("#class-image-status");
+const classImageListEl = document.querySelector("#class-image-list");
+
+function renderClassImages() {
+  classImageListEl.innerHTML = classImages.map((url, index) => `
+    <figure class="gallery-editor-item">
+      <img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" width="96" height="96">
+      <button class="btn btn-danger btn-sm" type="button" data-remove-class-image="${index}" aria-label="${escapeHtml(t("js.admin.remove"))}">×</button>
+    </figure>`).join("");
+}
+
+function addClassImage(url) {
+  const value = String(url ?? "").trim();
+  if (!value) return false;
+  if (!/^(https?:\/\/|\/(?!\/))/.test(value)) {
+    classImageStatus.textContent = t("js.admin.image_invalid_url");
+    return false;
+  }
+  if (classImages.length >= 12) {
+    classImageStatus.textContent = t("js.admin.image_limit");
+    return false;
+  }
+  if (!classImages.includes(value)) classImages.push(value);
+  renderClassImages();
+  classImageStatus.textContent = t("js.admin.image_added");
+  return true;
+}
+
+classImageAddBtn?.addEventListener("click", () => {
+  if (addClassImage(classImageUrlInput.value)) classImageUrlInput.value = "";
+});
+
+classImageUploadBtn?.addEventListener("click", () => classImageFileInput.click());
+
+classImageFileInput?.addEventListener("change", async () => {
+  const files = [...(classImageFileInput.files || [])];
+  if (!files.length) return;
+  setBusy(classImageUploadBtn, true, t("js.admin.uploading"));
+  try {
+    for (const file of files) {
+      classImageStatus.textContent = tf("js.admin.uploading_file", { name: file.name });
+      const result = await upload("/api/uploads", file);
+      addClassImage(result.image_url);
+    }
+  } catch (error) {
+    classImageStatus.textContent = error.message;
+  } finally {
+    setBusy(classImageUploadBtn, false);
+    classImageFileInput.value = "";
+  }
+});
+
+classImageListEl?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-class-image]");
+  if (!button) return;
+  classImages.splice(Number(button.dataset.removeClassImage), 1);
+  renderClassImages();
+  classImageStatus.textContent = "";
+});
 
 function renderClasses() {
   classList.innerHTML = classes.length ? classes.map((course) => {
@@ -280,9 +358,9 @@ function renderClasses() {
           <span class="pill pill-${escapeHtml(course.status)}">${escapeHtml(course.status)}</span>
           ${creator}
         </div>
-        <p class="muted">${escapeHtml(course.code)} · ${escapeHtml(course.teacher_name)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
+        <p class="muted">${escapeHtml(course.teacher_name)}${course.category ? ` · ${escapeHtml(course.category)}` : ""}${course.location ? ` · 📍 ${escapeHtml(course.location)}` : ""}</p>
         <p>${escapeHtml(course.description || t("js.admin.no_description"))}</p>
-        <p class="muted">${tf(course.meetings.length === 1 ? "js.admin.weekly_slots_one" : "js.admin.weekly_slots_many", { count: course.meetings.length })}${capacityInfo ? ` · ${capacityInfo}` : ""}${course.age_min || course.age_max ? ` · ${escapeHtml(t("admin.classes.age_range"))}: ${course.age_min ?? "?"}–${course.age_max ?? "?"}` : ""}</p>
+        <p class="muted">${escapeHtml(tf(course.meetings.length === 1 ? "js.admin.schedule_entries_one" : "js.admin.schedule_entries_many", { count: course.meetings.length }))}${capacityInfo ? ` · ${capacityInfo}` : ""}${course.age_min || course.age_max ? ` · ${escapeHtml(t("admin.classes.age_range"))}: ${course.age_min ?? "?"}–${course.age_max ?? "?"}` : ""}</p>
       </div>
       <div class="row-actions">
         <button class="btn btn-ghost btn-sm" type="button" data-action="select" data-id="${course.id}">${escapeHtml(t("js.admin.select"))}</button>
@@ -297,30 +375,70 @@ function renderClasses() {
   }).join("") : state(t("js.admin.no_classes_yet"), "empty");
 }
 
+function meetingSortKey(meeting) {
+  return meeting.date
+    ? `0-${meeting.date}-${meeting.start_time}`
+    : `1-${String(meeting.weekday).padStart(2, "0")}-${meeting.start_time}`;
+}
+
 function renderMeetings() {
   const course = selectedClass();
   meetingForm.hidden = !course;
+  meetingSignups.innerHTML = "";
   if (!course) {
     meetingList.innerHTML = state(t("js.admin.select_class_for_meetings"), "empty");
     return;
   }
   const meetings = [...course.meetings].sort((a, b) =>
-    a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
-  meetingList.innerHTML = meetings.length ? meetings.map((meeting) => `
+    meetingSortKey(a).localeCompare(meetingSortKey(b)));
+  meetingList.innerHTML = meetings.length ? meetings.map((meeting) => {
+    const when = meeting.date
+      ? `${formatDate(`${meeting.date}T12:00:00`)} · ${WEEKDAYS[meeting.weekday]}`
+      : WEEKDAYS[meeting.weekday];
+    return `
     <article class="list-row">
       <div class="list-row-main">
         <div class="list-row-title">
-          <h3>${escapeHtml(WEEKDAYS[meeting.weekday])}, ${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</h3>
+          <h3>${escapeHtml(when)}, ${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</h3>
+          ${meeting.date ? `<span class="pill pill-published">${escapeHtml(t("js.admin.dated_event"))}</span>` : ""}
           ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
         </div>
         <p>${escapeHtml(meeting.room || t("common.room_tbd"))}</p>
         ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
+        ${meeting.date ? `<p class="muted">${escapeHtml(tf("js.admin.signup_count", { count: meeting.signup_count ?? 0 }))}</p>` : ""}
       </div>
       <div class="row-actions">
+        ${meeting.date ? `<button class="btn btn-ghost btn-sm" type="button" data-meeting-action="signups" data-id="${meeting.id}">${escapeHtml(t("js.admin.view_signups"))}</button>` : ""}
         <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="edit" data-id="${meeting.id}">${escapeHtml(t("js.admin.edit"))}</button>
         <button class="btn btn-danger btn-sm" type="button" data-meeting-action="delete" data-id="${meeting.id}">${escapeHtml(t("js.admin.delete"))}</button>
       </div>
-    </article>`).join("") : state(t("js.admin.no_meetings_yet"), "empty");
+    </article>`;
+  }).join("") : state(t("js.admin.no_meetings_yet"), "empty");
+}
+
+async function showMeetingSignups(course, meeting) {
+  meetingSignups.innerHTML = state(t("js.admin.loading_signups"));
+  try {
+    const data = await request(`/api/classes/${course.id}/meetings/${meeting.id}/signups`);
+    const heading = tf("js.admin.signups_title", { date: formatDate(`${meeting.date}T12:00:00`) });
+    meetingSignups.innerHTML = `
+      <div class="panel inset-panel">
+        <div class="panel-heading">
+          <h3>${escapeHtml(heading)}</h3>
+          <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="hide-signups">${escapeHtml(t("js.admin.close"))}</button>
+        </div>
+        ${data.items.length ? `<div class="admin-list">${data.items.map((item) => `
+          <article class="list-row">
+            <div class="list-row-main">
+              <div class="list-row-title"><h3>${escapeHtml(item.full_name)}</h3></div>
+              <p>${escapeHtml(item.email)}</p>
+              <p class="muted">${escapeHtml(tf("js.admin.signup_time", { date: formatDate(item.created_at) }))}</p>
+            </div>
+          </article>`).join("")}</div>` : state(t("js.admin.no_signups"), "empty")}
+      </div>`;
+  } catch (error) {
+    meetingSignups.innerHTML = state(error.message, "error");
+  }
 }
 
 function renderNews() {
@@ -379,25 +497,10 @@ function openClassForm(course = null) {
   classForm.reset();
   classForm.hidden = false;
   classForm.elements.id.value = course?.id ?? "";
-  const codeInput = classForm.elements.code;
-  if (!course) {
-    // Auto-fill next code from the highest existing club + 1 (backend may refill
-    // on submit if there was a gap, but this gives the user a preview).
-    const maxExistingCode = Math.max(
-      0, ...classes.map((c) => parseInt(c.code, 10) || 0)
-    );
-    const preview = String(maxExistingCode + 1).padStart(4, "0");
-    codeInput.value = preview;
-    codeInput.disabled = true;
-    codeInput.readOnly = true;
-    codeInput.removeAttribute("required");
-    // Keep the label visible as informational ("auto-assigned"); hint text below.
-  } else {
-    codeInput.value = course.code ?? "";
-    codeInput.disabled = true;
-    codeInput.readOnly = true;
-  }
-  document.querySelector("#class-code-field").hidden = Boolean(course);
+  classImages = [...(course?.images || [])];
+  renderClassImages();
+  document.querySelector("#class-image-url").value = "";
+  document.querySelector("#class-image-status").textContent = "";
   document.querySelector("#class-form-title").textContent = course ? t("js.admin.edit_class") : t("js.admin.create_class");
 
   ownerField.hidden = !isSuperadmin;
@@ -415,12 +518,13 @@ function openClassForm(course = null) {
      "location", "age_min", "age_max", "description", "status"].forEach((name) => {
       if (classForm.elements[name]) classForm.elements[name].value = course[name] ?? "";
     });
-    // Pre-check weekdays that have meetings
-    (course.meetings || []).forEach((m) => {
+    // Pre-check weekdays that have weekly meetings (dated events live in the Meetings tab)
+    const weeklyMeetings = (course.meetings || []).filter((m) => !m.date);
+    weeklyMeetings.forEach((m) => {
       const cb = document.querySelector(`[data-weekday][value="${m.weekday}"]`);
       if (cb) cb.checked = true;
     });
-    renderScheduleTimeInputs(course.meetings || []);
+    renderScheduleTimeInputs(weeklyMeetings);
   } else {
     renderScheduleTimeInputs([]);
   }
@@ -444,7 +548,6 @@ classForm.addEventListener("submit", async (event) => {
   if (!data.get("teacher_name").trim()) errors.push(t("admin.classes.teacher") + " — " + t("js.admin.required"));
   if (!data.get("location").trim()) errors.push(t("admin.classes.location") + " — " + t("js.admin.required"));
   const meetings = getScheduleMeetings();
-  if (!meetings.length) errors.push(t("admin.classes.schedule_required"));
   if (errors.length) {
     showFeedback(errors.join("<br>"), "error");
     return;
@@ -461,6 +564,7 @@ classForm.addEventListener("submit", async (event) => {
     age_min: data.get("age_min") ? Number(data.get("age_min")) : null,
     age_max: data.get("age_max") ? Number(data.get("age_max")) : null,
     status: data.get("status"),
+    images: classImages,
     meetings,
   };
   if (isSuperadmin) {
@@ -554,6 +658,31 @@ classSelect.addEventListener("change", () => {
   if (!document.querySelector('[data-panel="members"]').hidden) loadMemberships();
 });
 
+function syncMeetingMode() {
+  const editing = Boolean(meetingForm.elements.id.value);
+  meetingMode.disabled = editing;
+  const mode = meetingMode.value;
+  const bulk = mode === "bulk";
+  meetingWeekdayField.hidden = mode !== "weekly";
+  meetingDateField.hidden = mode !== "single";
+  meetingBulkFields.hidden = !bulk;
+  meetingForm.elements.weekday.required = mode === "weekly";
+  meetingForm.elements.date.required = mode === "single";
+  meetingBulkFields.querySelectorAll("[data-bulk-weekday]").forEach((cb) => {
+    cb.disabled = !bulk;
+  });
+}
+
+function resetMeetingForm() {
+  meetingForm.reset();
+  meetingForm.elements.id.value = "";
+  meetingMode.value = "weekly";
+  syncMeetingMode();
+  document.querySelector("#meeting-form-title").textContent = t("js.admin.add_meeting");
+}
+
+meetingMode.addEventListener("change", syncMeetingMode);
+
 meetingForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const course = selectedClass();
@@ -561,23 +690,76 @@ meetingForm.addEventListener("submit", async (event) => {
   const button = meetingForm.querySelector("button[type=submit]");
   const data = new FormData(meetingForm);
   const id = data.get("id");
+  const mode = meetingMode.value;
+  const common = {
+    start_time: data.get("start_time"),
+    end_time: data.get("end_time"),
+    room: optional(data.get("room")),
+    note: optional(data.get("note")),
+    audience: data.get("audience"),
+  };
+
+  if (mode === "bulk") {
+    const weekdays = [...document.querySelectorAll("[data-bulk-weekday]:checked")]
+      .map((cb) => Number(cb.value));
+    const startDate = data.get("bulk_start_date");
+    const endDate = data.get("bulk_end_date");
+    if (!startDate || !endDate) {
+      showFeedback(t("js.admin.bulk_dates_required"), "error");
+      return;
+    }
+    if (endDate < startDate) {
+      showFeedback(t("js.admin.bulk_date_order"), "error");
+      return;
+    }
+    if (!weekdays.length) {
+      showFeedback(t("js.admin.bulk_weekdays_required"), "error");
+      return;
+    }
+    setBusy(button, true, t("js.admin.saving"));
+    showFeedback("");
+    try {
+      const result = await request(`/api/classes/${course.id}/meetings/bulk`, {
+        method: "POST",
+        body: {
+          start_date: startDate,
+          end_date: endDate,
+          weekdays,
+          interval_weeks: Number(data.get("interval_weeks") || 1),
+          ...common,
+        },
+      });
+      resetMeetingForm();
+      await reloadClass(course.id);
+      showFeedback(result.created
+        ? tf("js.admin.bulk_created", { created: result.created, skipped: result.skipped })
+        : t("js.admin.bulk_none"));
+    } catch (error) {
+      showFeedback(error.message, "error");
+    } finally {
+      setBusy(button, false);
+    }
+    return;
+  }
+
+  const body = { ...common };
+  if (mode === "single") {
+    if (!data.get("date")) {
+      showFeedback(t("js.admin.date_required"), "error");
+      return;
+    }
+    body.date = data.get("date");
+  } else {
+    body.weekday = Number(data.get("weekday"));
+  }
   setBusy(button, true, t("js.admin.saving"));
   showFeedback("");
   try {
     await request(id ? `/api/classes/${course.id}/meetings/${id}` : `/api/classes/${course.id}/meetings`, {
       method: id ? "PATCH" : "POST",
-      body: {
-        weekday: Number(data.get("weekday")),
-        start_time: data.get("start_time"),
-        end_time: data.get("end_time"),
-        room: optional(data.get("room")),
-        note: optional(data.get("note")),
-        audience: data.get("audience"),
-      },
+      body,
     });
-    meetingForm.reset();
-    meetingForm.elements.id.value = "";
-    document.querySelector("#meeting-form-title").textContent = t("js.admin.add_meeting");
+    resetMeetingForm();
     await reloadClass(course.id);
     showFeedback(id ? t("js.admin.meeting_updated") : t("js.admin.meeting_added"));
   } catch (error) {
@@ -593,14 +775,21 @@ meetingList.addEventListener("click", async (event) => {
   const course = selectedClass();
   const meeting = course?.meetings.find((item) => item.id === Number(button.dataset.id));
   if (!meeting) return;
+  if (button.dataset.meetingAction === "signups") {
+    await showMeetingSignups(course, meeting);
+    return;
+  }
   if (button.dataset.meetingAction === "edit") {
     meetingForm.elements.id.value = meeting.id;
     meetingForm.elements.weekday.value = meeting.weekday;
+    meetingForm.elements.date.value = meeting.date ?? "";
     meetingForm.elements.start_time.value = formatTime(meeting.start_time);
     meetingForm.elements.end_time.value = formatTime(meeting.end_time);
     meetingForm.elements.room.value = meeting.room ?? "";
     meetingForm.elements.note.value = meeting.note ?? "";
     meetingForm.elements.audience.value = meeting.audience;
+    meetingMode.value = meeting.date ? "single" : "weekly";
+    syncMeetingMode();
     document.querySelector("#meeting-form-title").textContent = t("js.admin.edit_meeting");
     meetingForm.scrollIntoView({ behavior: "smooth", block: "start" });
   } else {
@@ -624,11 +813,13 @@ meetingList.addEventListener("click", async (event) => {
   }
 });
 
-document.querySelector("#cancel-meeting-edit").addEventListener("click", () => {
-  meetingForm.reset();
-  meetingForm.elements.id.value = "";
-  document.querySelector("#meeting-form-title").textContent = t("js.admin.add_meeting");
+meetingSignups.addEventListener("click", (event) => {
+  if (event.target.closest("[data-meeting-action='hide-signups']")) {
+    meetingSignups.innerHTML = "";
+  }
 });
+
+document.querySelector("#cancel-meeting-edit").addEventListener("click", resetMeetingForm);
 
 async function loadMemberships() {
   const course = selectedClass();
@@ -734,6 +925,36 @@ newsImageFile.addEventListener("change", async () => {
   }
 });
 
+const newsBodyImageBtn = document.querySelector("#news-body-image-upload");
+const newsBodyImageFile = document.querySelector("#news-body-image-file");
+const newsBodyImageStatus = document.querySelector("#news-body-image-status");
+
+newsBodyImageBtn?.addEventListener("click", () => newsBodyImageFile.click());
+newsBodyImageFile?.addEventListener("change", async () => {
+  const file = newsBodyImageFile.files?.[0];
+  if (!file) return;
+  setBusy(newsBodyImageBtn, true, t("js.admin.inserting_image"));
+  newsBodyImageStatus.textContent = tf("js.admin.uploading_file", { name: file.name });
+  try {
+    const result = await upload("/api/uploads", file);
+    const textarea = newsForm.elements.body;
+    const alt = file.name.replace(/[[\]()]/g, "").slice(0, 80);
+    const token = `![${alt}](${result.image_url})`;
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? textarea.value.length;
+    textarea.value = textarea.value.slice(0, start) + token + textarea.value.slice(end);
+    textarea.dispatchEvent(new Event("input"));
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + token.length;
+    newsBodyImageStatus.textContent = t("js.admin.image_inserted");
+  } catch (error) {
+    newsBodyImageStatus.textContent = error.message;
+  } finally {
+    setBusy(newsBodyImageBtn, false);
+    newsBodyImageFile.value = "";
+  }
+});
+
 newsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = new FormData(newsForm);
@@ -775,6 +996,7 @@ function resetNewsForm() {
   newsForm.elements.id.value = "";
   document.querySelector("#news-form-title").textContent = t("js.admin.create_news");
   updateImagePreview();
+  if (newsBodyImageStatus) newsBodyImageStatus.textContent = "";
 }
 
 document.querySelector("#new-news").addEventListener("click", resetNewsForm);
@@ -1008,6 +1230,8 @@ async function initialise() {
   // Schedule builder + new class form infrastructure
   initScheduleBuilder();
   renderScheduleTimeInputs([]);
+  syncMeetingMode();
+  renderClassImages();
   fillLocationSuggestions();
   document.querySelector("#refresh-my-classes")?.addEventListener("click", loadMyClasses);
 

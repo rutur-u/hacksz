@@ -16,6 +16,7 @@ from app.models import (
     ClubRole,
     ExtraClass,
     MeetingAudience,
+    MeetingSignup,
     Role,
     User,
 )
@@ -154,6 +155,47 @@ def _class_out(
     return payload
 
 
+def _attach_signups(
+    db: Session, payloads: list[schemas.ClassOut], user: User | None
+) -> None:
+    """Fill signup_count / viewer_signed_up for every visible meeting in one pass."""
+    meeting_ids = [meeting.id for payload in payloads for meeting in payload.meetings]
+    if not meeting_ids:
+        return
+    counts = dict(
+        db.execute(
+            select(MeetingSignup.meeting_id, func.count())
+            .where(MeetingSignup.meeting_id.in_(meeting_ids))
+            .group_by(MeetingSignup.meeting_id)
+        ).all()
+    )
+    signed: set[int] = set()
+    if user is not None:
+        signed = set(
+            db.scalars(
+                select(MeetingSignup.meeting_id).where(
+                    MeetingSignup.user_id == user.id,
+                    MeetingSignup.meeting_id.in_(meeting_ids),
+                )
+            ).all()
+        )
+    for payload in payloads:
+        for meeting in payload.meetings:
+            meeting.signup_count = counts.get(meeting.id, 0)
+            meeting.viewer_signed_up = meeting.id in signed
+
+
+def _signup_count(db: Session, meeting_id: int) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(MeetingSignup)
+            .where(MeetingSignup.meeting_id == meeting_id)
+        )
+        or 0
+    )
+
+
 @router.get("", response_model=schemas.ClassList)
 def list_classes(
     q: str | None = Query(default=None, max_length=120, description="Code, title or teacher"),
@@ -219,20 +261,19 @@ def list_classes(
     course_ids = [c.id for c in classes]
     creator_names = _load_creator_names(db, course_ids)
     counts_map = _load_membership_counts(db, course_ids)
-    return schemas.ClassList(
-        items=[
-            _class_out(
-                course,
-                user,
-                member_class_ids,
-                roles_by_class,
-                creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
-                counts=counts_map.get(course.id),
-            )
-            for course in classes
-        ],
-        total=total,
-    )
+    items = [
+        _class_out(
+            course,
+            user,
+            member_class_ids,
+            roles_by_class,
+            creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
+            counts=counts_map.get(course.id),
+        )
+        for course in classes
+    ]
+    _attach_signups(db, items, user)
+    return schemas.ClassList(items=items, total=total)
 
 
 @router.get("/created-by-me", response_model=schemas.ClassList)
@@ -250,19 +291,18 @@ def classes_created_by_me(
     course_ids = [c.id for c in classes]
     counts_map = _load_membership_counts(db, course_ids)
     creator_names = _load_creator_names(db, course_ids)
-    return schemas.ClassList(
-        items=[
-            _class_out(
-                course,
-                user,
-                member_class_ids,
-                creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
-                counts=counts_map.get(course.id),
-            )
-            for course in classes
-        ],
-        total=len(classes),
-    )
+    items = [
+        _class_out(
+            course,
+            user,
+            member_class_ids,
+            creator_name=(creator_names.get(course.created_by_id) if course.created_by_id else None),
+            counts=counts_map.get(course.id),
+        )
+        for course in classes
+    ]
+    _attach_signups(db, items, user)
+    return schemas.ClassList(items=items, total=len(classes))
 
 
 @router.post("/conflicts", response_model=schemas.ConflictOut)
@@ -335,6 +375,7 @@ def my_classes(
             ]
         items.append(payload)
 
+    _attach_signups(db, items, user)
     return schemas.ClassList(items=items, total=len(items))
 
 
@@ -355,7 +396,9 @@ def get_class(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
             )
-    return _class_out(course, user, _member_class_ids(db, user), _roles_by_class(db, user))
+    payload = _class_out(course, user, _member_class_ids(db, user), _roles_by_class(db, user))
+    _attach_signups(db, [payload], user)
+    return payload
 
 
 @router.post("", response_model=schemas.ClassOut, status_code=status.HTTP_201_CREATED)
@@ -496,6 +539,132 @@ def delete_meeting(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
         ) from exc
+
+
+@router.post(
+    "/{class_id}/meetings/bulk",
+    response_model=schemas.MeetingBulkOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_bulk_meetings(
+    class_id: int,
+    payload: schemas.MeetingBulkCreate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(*STAFF_ROLES)),
+) -> schemas.MeetingBulkOut:
+    """Schedule many dated events across a range (weekly or every N weeks)."""
+    try:
+        created, skipped = services.create_bulk_meetings(db, class_id, actor, payload)
+    except services.ClassNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
+        ) from exc
+    except (services.InvalidMeetingRange, services.InvalidMeetingTime) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Check the date range, weekdays and times",
+        ) from exc
+    return schemas.MeetingBulkOut(created=created, skipped=skipped)
+
+
+@router.post(
+    "/{class_id}/meetings/{meeting_id}/signup",
+    response_model=schemas.SignupStateOut,
+)
+def signup_meeting(
+    class_id: int,
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> schemas.SignupStateOut:
+    """A signed-in person marks that they plan to attend a dated event."""
+    try:
+        services.signup_meeting(db, class_id, meeting_id, user)
+    except services.ClassNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
+        ) from exc
+    except services.MeetingNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
+        ) from exc
+    except services.MeetingNotSignupable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only dated events accept sign-ups",
+        ) from exc
+    except services.MeetingSignupForbidden as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot sign up for this event",
+        ) from exc
+    return schemas.SignupStateOut(
+        signed_up=True, signup_count=_signup_count(db, meeting_id)
+    )
+
+
+@router.delete(
+    "/{class_id}/meetings/{meeting_id}/signup",
+    response_model=schemas.SignupStateOut,
+)
+def cancel_meeting_signup(
+    class_id: int,
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> schemas.SignupStateOut:
+    try:
+        services.cancel_meeting_signup(db, class_id, meeting_id, user)
+    except services.ClassNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
+        ) from exc
+    except services.MeetingNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
+        ) from exc
+    except services.SignupNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="You are not signed up"
+        ) from exc
+    return schemas.SignupStateOut(
+        signed_up=False, signup_count=_signup_count(db, meeting_id)
+    )
+
+
+@router.get(
+    "/{class_id}/meetings/{meeting_id}/signups",
+    response_model=schemas.MeetingSignupList,
+)
+def list_meeting_signups(
+    class_id: int,
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(*STAFF_ROLES)),
+) -> schemas.MeetingSignupList:
+    """The club owner sees the list of people who signed up for an event."""
+    try:
+        signups = services.list_meeting_signups(db, class_id, meeting_id, actor)
+    except services.ClassNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Class not found"
+        ) from exc
+    except services.MeetingNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
+        ) from exc
+    items = [
+        schemas.MeetingSignupOut(
+            id=signup.id,
+            meeting_id=signup.meeting_id,
+            user_id=signup.user_id,
+            created_at=signup.created_at,
+            full_name=signup.user.full_name if signup.user else "",
+            email=signup.user.email if signup.user else "",
+        )
+        for signup in signups
+    ]
+    return schemas.MeetingSignupList(items=items, total=len(items))
 
 
 @router.post(

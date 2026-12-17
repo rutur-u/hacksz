@@ -7,12 +7,13 @@ teammate's work; the tables and indexes they need live here.
 
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -218,6 +219,8 @@ class ExtraClass(Base):
     i18n: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     category: Mapped[str | None] = mapped_column(String(80))
     teacher_name: Mapped[str] = mapped_column(String(120))
+    # Gallery images shown on the club page (for example a WeChat QR code).
+    images: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     capacity: Mapped[int | None]
     location: Mapped[str | None] = mapped_column(String(200))
     teacher_contact: Mapped[str | None] = mapped_column(String(200))
@@ -281,7 +284,7 @@ class ClassMembership(Base):
 
 
 class ClassMeeting(Base):
-    """A weekly slot: the same room and time every week for a class."""
+    """A meeting slot: weekly recurring when ``date`` is null, one dated event otherwise."""
 
     __tablename__ = "class_meetings"
 
@@ -290,6 +293,8 @@ class ClassMeeting(Base):
         ForeignKey("extra_classes.id", ondelete="CASCADE"), index=True
     )
     weekday: Mapped[int]  # 0 = Monday ... 6 = Sunday
+    # Concrete calendar date for one-off events; null means "every week".
+    date: Mapped[date | None] = mapped_column(Date, nullable=True)
     start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[time] = mapped_column(Time)
     room: Mapped[str | None] = mapped_column(String(80))
@@ -301,10 +306,35 @@ class ClassMeeting(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
     course: Mapped[ExtraClass] = relationship(back_populates="meetings")
+    signups: Mapped[list[MeetingSignup]] = relationship(
+        back_populates="meeting", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
-        UniqueConstraint("class_id", "weekday", "start_time", name="uq_class_meetings_slot"),
+        UniqueConstraint("class_id", "date", "start_time", name="uq_class_meetings_dated"),
         Index("ix_class_meetings_weekday_time", "weekday", "start_time"),
+    )
+
+
+class MeetingSignup(Base):
+    """A student marks that they plan to attend one dated event."""
+
+    __tablename__ = "meeting_signups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meeting_id: Mapped[int] = mapped_column(
+        ForeignKey("class_meetings.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    meeting: Mapped[ClassMeeting] = relationship(back_populates="signups")
+    user: Mapped[User] = relationship(lazy="joined")
+
+    __table_args__ = (
+        UniqueConstraint("meeting_id", "user_id", name="uq_meeting_signups_person"),
     )
 
 

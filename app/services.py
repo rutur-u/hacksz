@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import secrets
 
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +25,8 @@ from app.models import (
     ClassStatus,
     ClubRole,
     ExtraClass,
+    MeetingAudience,
+    MeetingSignup,
     NewsAudience,
     NewsPost,
     Role,
@@ -130,6 +132,22 @@ class MeetingSlotTaken(ServiceError):
 
 
 class InvalidMeetingTime(ServiceError):
+    pass
+
+
+class InvalidMeetingRange(ServiceError):
+    """Bulk schedule range is malformed or too large to create in one go."""
+
+
+class MeetingNotSignupable(ServiceError):
+    """Only dated events accept sign-ups; weekly slots have no concrete date."""
+
+
+class MeetingSignupForbidden(ServiceError):
+    """Members-only events are reserved for club members."""
+
+
+class SignupNotFound(ServiceError):
     pass
 
 
@@ -622,6 +640,7 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         age_min=payload.age_min,
         age_max=payload.age_max,
         status=payload.status,
+        images=list(payload.images) if payload.images else None,
         created_by_id=_resolve_owner(db, payload.owner_id),
     )
     db.add(course)
@@ -754,13 +773,21 @@ def _ensure_slot_free(
     weekday: int,
     start_time: time,
     *,
+    event_date: date | None = None,
     exclude_id: int | None = None,
 ) -> None:
+    """Weekly slots clash on weekday+time; dated events clash on date+time."""
     stmt = select(ClassMeeting.id).where(
         ClassMeeting.class_id == class_id,
-        ClassMeeting.weekday == weekday,
         ClassMeeting.start_time == start_time,
     )
+    if event_date is None:
+        stmt = stmt.where(
+            ClassMeeting.date.is_(None),
+            ClassMeeting.weekday == weekday,
+        )
+    else:
+        stmt = stmt.where(ClassMeeting.date == event_date)
     if exclude_id is not None:
         stmt = stmt.where(ClassMeeting.id != exclude_id)
     if db.scalar(stmt) is not None:
@@ -773,11 +800,16 @@ def create_meeting(
     course = _get_class_or_raise(db, class_id)
     ensure_can_manage(course, actor)
     _validate_times(payload.start_time, payload.end_time)
-    _ensure_slot_free(db, class_id, payload.weekday, payload.start_time)
+    weekday = payload.date.weekday() if payload.date is not None else payload.weekday
+    assert weekday is not None  # guaranteed by MeetingCreate validation
+    _ensure_slot_free(
+        db, class_id, weekday, payload.start_time, event_date=payload.date
+    )
 
     meeting = ClassMeeting(
         class_id=class_id,
-        weekday=payload.weekday,
+        weekday=weekday,
+        date=payload.date,
         start_time=payload.start_time,
         end_time=payload.end_time,
         room=_clean(payload.room),
@@ -792,11 +824,88 @@ def create_meeting(
         action="class_meeting.created",
         entity_type="class_meeting",
         entity_id=meeting.id,
-        payload={"class_id": class_id},
+        payload={"class_id": class_id, "date": payload.date.isoformat() if payload.date else None},
     )
     db.commit()
     db.refresh(meeting)
     return meeting
+
+
+def create_bulk_meetings(
+    db: Session, class_id: int, actor: User, payload: schemas.MeetingBulkCreate
+) -> tuple[int, int]:
+    """Create dated events for every matching weekday in the range.
+
+    ``interval_weeks`` skips whole weeks counted from the first week of the
+    range, so ``interval_weeks=2`` schedules biweekly meetings. Existing
+    date+time slots are skipped instead of failing the whole batch.
+    """
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
+    _validate_times(payload.start_time, payload.end_time)
+    if payload.end_date < payload.start_date:
+        raise InvalidMeetingRange()
+
+    total_days = (payload.end_date - payload.start_date).days
+    if total_days > 400:
+        raise InvalidMeetingRange()
+
+    weekdays = set(payload.weekdays)
+    existing = set(
+        db.scalars(
+            select(ClassMeeting.date).where(
+                ClassMeeting.class_id == class_id,
+                ClassMeeting.date.is_not(None),
+                ClassMeeting.date >= payload.start_date,
+                ClassMeeting.date <= payload.end_date,
+                ClassMeeting.start_time == payload.start_time,
+            )
+        ).all()
+    )
+
+    created = 0
+    skipped = 0
+    current = payload.start_date
+    end = payload.end_date
+    while current <= end:
+        week_index = (current - payload.start_date).days // 7
+        matches = (
+            current.weekday() in weekdays
+            and week_index % payload.interval_weeks == 0
+        )
+        if matches:
+            if current in existing:
+                skipped += 1
+            else:
+                if created + skipped >= 500:
+                    raise InvalidMeetingRange()
+                db.add(
+                    ClassMeeting(
+                        class_id=class_id,
+                        weekday=current.weekday(),
+                        date=current,
+                        start_time=payload.start_time,
+                        end_time=payload.end_time,
+                        room=_clean(payload.room),
+                        note=_clean(payload.note),
+                        audience=payload.audience,
+                    )
+                )
+                existing.add(current)
+                created += 1
+        current += timedelta(days=1)
+
+    if created:
+        log_event(
+            db,
+            actor_id=actor.id,
+            action="class_meetings.bulk_created",
+            entity_type="extra_class",
+            entity_id=class_id,
+            payload={"created": created, "skipped": skipped},
+        )
+    db.commit()
+    return created, skipped
 
 
 def update_meeting(
@@ -818,12 +927,28 @@ def update_meeting(
         for field, value in changes.items()
         if not (value is None and field in ("weekday", "start_time", "end_time", "audience"))
     }
+    event_date = changes.get("date", meeting.date)
+    if "date" in changes and event_date is not None:
+        changes["weekday"] = event_date.weekday()
     start = changes.get("start_time", meeting.start_time)
     end = changes.get("end_time", meeting.end_time)
     weekday = changes.get("weekday", meeting.weekday)
+    if weekday is None:
+        weekday = meeting.weekday
     _validate_times(start, end)
-    if weekday != meeting.weekday or start != meeting.start_time:
-        _ensure_slot_free(db, class_id, weekday, start, exclude_id=meeting.id)
+    if (
+        weekday != meeting.weekday
+        or start != meeting.start_time
+        or event_date != meeting.date
+    ):
+        _ensure_slot_free(
+            db,
+            class_id,
+            weekday,
+            start,
+            event_date=event_date,
+            exclude_id=meeting.id,
+        )
 
     for field in ("room", "note"):
         if field in changes:
@@ -865,6 +990,148 @@ def delete_meeting(db: Session, class_id: int, meeting_id: int, actor: User) -> 
     )
     db.delete(meeting)
     db.commit()
+
+
+def _get_meeting_or_raise(db: Session, class_id: int, meeting_id: int) -> ClassMeeting:
+    meeting = db.scalar(
+        select(ClassMeeting).where(
+            ClassMeeting.id == meeting_id, ClassMeeting.class_id == class_id
+        )
+    )
+    if meeting is None:
+        raise MeetingNotFound(meeting_id)
+    return meeting
+
+
+def _can_access_meeting(
+    db: Session, course: ExtraClass, meeting: ClassMeeting, user: User
+) -> bool:
+    """A student may sign up only for events of a published club they can see."""
+    is_owner = user.role == Role.SUPERADMIN or course.created_by_id == user.id
+    if course.status != ClassStatus.PUBLISHED and not is_owner:
+        return False
+    if meeting.audience == MeetingAudience.EVERYONE:
+        return True
+    if is_owner:
+        return True
+    membership = db.scalar(
+        select(ClassMembership).where(
+            ClassMembership.class_id == course.id,
+            ClassMembership.user_id == user.id,
+        )
+    )
+    return membership is not None and membership.role == ClubRole.MEMBER
+
+
+def signup_meeting(
+    db: Session, class_id: int, meeting_id: int, user: User
+) -> MeetingSignup:
+    """Mark the signed-in person as attending a dated event (idempotent)."""
+    course = _get_class_or_raise(db, class_id)
+    meeting = _get_meeting_or_raise(db, class_id, meeting_id)
+    if meeting.date is None:
+        raise MeetingNotSignupable()
+    if not _can_access_meeting(db, course, meeting, user):
+        raise MeetingSignupForbidden()
+
+    existing = db.scalar(
+        select(MeetingSignup).where(
+            MeetingSignup.meeting_id == meeting.id,
+            MeetingSignup.user_id == user.id,
+        )
+    )
+    if existing is not None:
+        return existing
+
+    signup = MeetingSignup(meeting_id=meeting.id, user_id=user.id)
+    db.add(signup)
+    db.flush()
+    log_event(
+        db,
+        actor_id=user.id,
+        action="meeting_signup.created",
+        entity_type="meeting_signup",
+        entity_id=signup.id,
+        payload={"class_id": class_id, "meeting_id": meeting.id},
+    )
+    db.commit()
+    db.refresh(signup)
+    return signup
+
+
+def cancel_meeting_signup(
+    db: Session, class_id: int, meeting_id: int, user: User
+) -> None:
+    """Remove the signed-in person's sign-up for a dated event."""
+    _get_class_or_raise(db, class_id)
+    meeting = _get_meeting_or_raise(db, class_id, meeting_id)
+    signup = db.scalar(
+        select(MeetingSignup).where(
+            MeetingSignup.meeting_id == meeting.id,
+            MeetingSignup.user_id == user.id,
+        )
+    )
+    if signup is None:
+        raise SignupNotFound()
+    log_event(
+        db,
+        actor_id=user.id,
+        action="meeting_signup.cancelled",
+        entity_type="meeting_signup",
+        entity_id=signup.id,
+        payload={"class_id": class_id, "meeting_id": meeting.id},
+    )
+    db.delete(signup)
+    db.commit()
+
+
+def list_meeting_signups(
+    db: Session, class_id: int, meeting_id: int, actor: User
+) -> list[MeetingSignup]:
+    """Club owners see who plans to attend one of their dated events."""
+    course = _get_class_or_raise(db, class_id)
+    ensure_can_manage(course, actor)
+    _get_meeting_or_raise(db, class_id, meeting_id)
+    return list(
+        db.scalars(
+            select(MeetingSignup)
+            .where(MeetingSignup.meeting_id == meeting_id)
+            .order_by(MeetingSignup.created_at)
+        ).all()
+    )
+
+
+def my_events(db: Session, user: User) -> list[schemas.MyEventOut]:
+    """Dated events the signed-in person signed up for, upcoming and past."""
+    rows = db.execute(
+        select(MeetingSignup, ClassMeeting, ExtraClass)
+        .join(ClassMeeting, MeetingSignup.meeting_id == ClassMeeting.id)
+        .join(ExtraClass, ClassMeeting.class_id == ExtraClass.id)
+        .where(MeetingSignup.user_id == user.id, ClassMeeting.date.is_not(None))
+        .order_by(ClassMeeting.date, ClassMeeting.start_time)
+    ).all()
+    today = date.today()
+    events: list[schemas.MyEventOut] = []
+    for signup, meeting, course in rows:
+        if meeting.date is None:
+            continue
+        events.append(
+            schemas.MyEventOut(
+                meeting_id=meeting.id,
+                class_id=course.id,
+                class_title=course.title,
+                date=meeting.date,
+                weekday=meeting.weekday,
+                start_time=meeting.start_time,
+                end_time=meeting.end_time,
+                room=meeting.room,
+                note=meeting.note,
+                audience=meeting.audience,
+                signed_up_at=signup.created_at,
+                is_past=meeting.date < today,
+            )
+        )
+    return events
 
 
 def _validate_news_scope(
