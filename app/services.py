@@ -139,10 +139,6 @@ class InvalidMeetingRange(ServiceError):
     """Bulk schedule range is malformed or too large to create in one go."""
 
 
-class MeetingNotSignupable(ServiceError):
-    """Only dated events accept sign-ups; weekly slots have no concrete date."""
-
-
 class MeetingSignupForbidden(ServiceError):
     """Members-only events are reserved for club members."""
 
@@ -1026,11 +1022,9 @@ def _can_access_meeting(
 def signup_meeting(
     db: Session, class_id: int, meeting_id: int, user: User
 ) -> MeetingSignup:
-    """Mark the signed-in person as attending a dated event (idempotent)."""
+    """Mark the signed-in person as attending a meeting or event (idempotent)."""
     course = _get_class_or_raise(db, class_id)
     meeting = _get_meeting_or_raise(db, class_id, meeting_id)
-    if meeting.date is None:
-        raise MeetingNotSignupable()
     if not _can_access_meeting(db, course, meeting, user):
         raise MeetingSignupForbidden()
 
@@ -1102,19 +1096,16 @@ def list_meeting_signups(
 
 
 def my_events(db: Session, user: User) -> list[schemas.MyEventOut]:
-    """Dated events the signed-in person signed up for, upcoming and past."""
+    """Meetings and events the signed-in person signed up for, upcoming and past."""
     rows = db.execute(
         select(MeetingSignup, ClassMeeting, ExtraClass)
         .join(ClassMeeting, MeetingSignup.meeting_id == ClassMeeting.id)
         .join(ExtraClass, ClassMeeting.class_id == ExtraClass.id)
-        .where(MeetingSignup.user_id == user.id, ClassMeeting.date.is_not(None))
-        .order_by(ClassMeeting.date, ClassMeeting.start_time)
+        .where(MeetingSignup.user_id == user.id)
     ).all()
     today = date.today()
     events: list[schemas.MyEventOut] = []
     for signup, meeting, course in rows:
-        if meeting.date is None:
-            continue
         events.append(
             schemas.MyEventOut(
                 meeting_id=meeting.id,
@@ -1128,9 +1119,17 @@ def my_events(db: Session, user: User) -> list[schemas.MyEventOut]:
                 note=meeting.note,
                 audience=meeting.audience,
                 signed_up_at=signup.created_at,
-                is_past=meeting.date < today,
+                is_past=meeting.date is not None and meeting.date < today,
             )
         )
+    events.sort(
+        key=lambda item: (
+            item.date is None,
+            item.date or date.max,
+            item.weekday,
+            item.start_time,
+        )
+    )
     return events
 
 

@@ -156,7 +156,7 @@ async function loadMyEvents() {
               <h3><a href="/classes/${event.class_id}">${escapeHtml(event.class_title)}</a></h3>
               <span class="pill${past ? "" : " pill-published"}">${escapeHtml(t(past ? "auth.my_events_past" : "auth.my_events_upcoming"))}</span>
             </div>
-            <p class="muted">${escapeHtml(formatDate(`${event.date}T12:00:00`))} · ${escapeHtml(formatTime(event.start_time))}–${escapeHtml(formatTime(event.end_time))}${event.room ? ` · ${escapeHtml(event.room)}` : ""}</p>
+            <p class="muted">${escapeHtml(event.date ? formatDate(`${event.date}T12:00:00`) : t(`weekday.${event.weekday}`))} · ${escapeHtml(formatTime(event.start_time))}–${escapeHtml(formatTime(event.end_time))}${event.room ? ` · ${escapeHtml(event.room)}` : ""}</p>
             ${event.note ? `<p class="muted">${escapeHtml(event.note)}</p>` : ""}
           </div>
         </article>`;

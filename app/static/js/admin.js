@@ -405,10 +405,10 @@ function renderMeetings() {
         </div>
         <p>${escapeHtml(meeting.room || t("common.room_tbd"))}</p>
         ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
-        ${meeting.date ? `<p class="muted">${escapeHtml(tf("js.admin.signup_count", { count: meeting.signup_count ?? 0 }))}</p>` : ""}
+        <p class="muted">${escapeHtml(tf("js.admin.signup_count", { count: meeting.signup_count ?? 0 }))}</p>
       </div>
       <div class="row-actions">
-        ${meeting.date ? `<button class="btn btn-ghost btn-sm" type="button" data-meeting-action="signups" data-id="${meeting.id}">${escapeHtml(t("js.admin.view_signups"))}</button>` : ""}
+        <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="signups" data-id="${meeting.id}">${escapeHtml(t("js.admin.view_signups"))}</button>
         <button class="btn btn-ghost btn-sm" type="button" data-meeting-action="edit" data-id="${meeting.id}">${escapeHtml(t("js.admin.edit"))}</button>
         <button class="btn btn-danger btn-sm" type="button" data-meeting-action="delete" data-id="${meeting.id}">${escapeHtml(t("js.admin.delete"))}</button>
       </div>
@@ -420,7 +420,9 @@ async function showMeetingSignups(course, meeting) {
   meetingSignups.innerHTML = state(t("js.admin.loading_signups"));
   try {
     const data = await request(`/api/classes/${course.id}/meetings/${meeting.id}/signups`);
-    const heading = tf("js.admin.signups_title", { date: formatDate(`${meeting.date}T12:00:00`) });
+    const heading = meeting.date
+      ? tf("js.admin.signups_title", { date: formatDate(`${meeting.date}T12:00:00`) })
+      : tf("js.admin.signups_title_weekly", { weekday: WEEKDAYS[meeting.weekday] });
     meetingSignups.innerHTML = `
       <div class="panel inset-panel">
         <div class="panel-heading">

@@ -588,11 +588,6 @@ def signup_meeting(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
         ) from exc
-    except services.MeetingNotSignupable as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Only dated events accept sign-ups",
-        ) from exc
     except services.MeetingSignupForbidden as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

@@ -276,7 +276,7 @@ class MyEventOut(BaseModel):
     meeting_id: int
     class_id: int
     class_title: str
-    date: date_cls
+    date: date_cls | None = None
     weekday: int
     start_time: time
     end_time: time

@@ -550,5 +550,6 @@
   "js.detail.signups_count": "已有 {count} 人报名",
   "js.detail.event_past": "已结束",
   "js.detail.signin_event": "登录后报名",
-  "js.detail.saving": "保存中…"
+  "js.detail.saving": "保存中…",
+  "js.admin.signups_title_weekly": "{weekday} 报名名单"
 }

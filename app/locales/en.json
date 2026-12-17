@@ -550,5 +550,6 @@
   "js.detail.signups_count": "{count} going",
   "js.detail.event_past": "Past",
   "js.detail.signin_event": "Sign in to sign up",
-  "js.detail.saving": "Saving…"
+  "js.detail.saving": "Saving…",
+  "js.admin.signups_title_weekly": "Registered for {weekday}"
 }

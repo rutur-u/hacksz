@@ -134,8 +134,17 @@ def test_event_signup_toggle_and_my_events(
     register(email="anna@uni.edu", full_name="Anna Lee")
     login("anna@uni.edu", "secret123")
 
-    # Weekly slots cannot be signed up for.
-    assert client.post(f"{url}/{weekly['id']}/signup").status_code == 409
+    # Weekly slots also accept sign-ups and show up in "My events".
+    weekly_signup = client.post(f"{url}/{weekly['id']}/signup")
+    assert weekly_signup.status_code == 200, weekly_signup.text
+    assert weekly_signup.json() == {"signed_up": True, "signup_count": 1}
+    weekly_events = client.get("/api/me/events").json()["items"]
+    assert len(weekly_events) == 1
+    assert weekly_events[0]["meeting_id"] == weekly["id"]
+    assert weekly_events[0]["date"] is None
+    assert weekly_events[0]["weekday"] == 2
+    assert client.delete(f"{url}/{weekly['id']}/signup").status_code == 200
+    assert client.get("/api/me/events").json()["total"] == 0
 
     detail = client.get(f"/api/classes/{course['id']}").json()
     event = next(m for m in detail["meetings"] if m["id"] == dated["id"])
@@ -241,6 +250,16 @@ def test_teacher_owner_sees_named_signup_list(
     assert signups.json()["total"] == 1
     assert signups.json()["items"][0]["full_name"] == "Anna Lee"
     assert signups.json()["items"][0]["email"] == "anna@uni.edu"
+
+    # Weekly slots expose the same named list to the teacher.
+    weekly = client.post(url, json=WEEKLY).json()
+    login("anna@uni.edu", "secret123")
+    assert client.post(f"{url}/{weekly['id']}/signup").status_code == 200
+    login(admin_user.email, "staffpass123")
+    weekly_signups = client.get(f"{url}/{weekly['id']}/signups")
+    assert weekly_signups.status_code == 200
+    assert weekly_signups.json()["total"] == 1
+    assert weekly_signups.json()["items"][0]["email"] == "anna@uni.edu"
 
     # A different teacher without ownership cannot read it.
     foreign = _create_class(client, superadmin, login)

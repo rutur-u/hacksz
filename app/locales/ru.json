@@ -550,5 +550,6 @@
   "js.detail.signups_count": "Идут: {count}",
   "js.detail.event_past": "Прошло",
   "js.detail.signin_event": "Войдите, чтобы записаться",
-  "js.detail.saving": "Сохранение…"
+  "js.detail.saving": "Сохранение…",
+  "js.admin.signups_title_weekly": "Записавшиеся: {weekday}"
 }

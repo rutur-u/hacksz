@@ -57,8 +57,18 @@ function localDateString() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+function managerSignups(meeting) {
+  if (!canManage()) return "";
+  return `<div class="event-signups">
+    <button class="btn btn-ghost btn-sm" type="button" data-event-signups="${meeting.id}">
+      ${escapeHtml(t(openSignupsId === meeting.id ? "js.admin.close" : "js.admin.view_signups"))}
+    </button>
+    ${openSignupsId === meeting.id ? signupListHtml(meeting) : ""}
+  </div>`;
+}
+
 function signupControl(meeting) {
-  const past = meeting.date < localDateString();
+  const past = Boolean(meeting.date) && meeting.date < localDateString();
   const count = Number(meeting.signup_count || 0);
   const countLabel = tf("js.detail.signups_count", { count });
   if (past) {
@@ -141,12 +151,16 @@ function render() {
         ${meetings.length ? `
           <ul class="schedule-list">
             ${meetings.map((meeting) => `
-              <li>
-                <strong>${escapeHtml(WEEKDAYS[meeting.weekday])}</strong>
-                <span>${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</span>
-                <span>${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
-                ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
-                ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
+              <li class="event-item">
+                <div class="event-main">
+                  <strong>${escapeHtml(WEEKDAYS[meeting.weekday])}</strong>
+                  <span>${escapeHtml(formatTime(meeting.start_time))}–${escapeHtml(formatTime(meeting.end_time))}</span>
+                  <span>${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
+                  ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
+                  ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
+                  ${managerSignups(meeting)}
+                </div>
+                <div class="event-actions">${signupControl(meeting)}</div>
               </li>`).join("")}
           </ul>` : state(t("js.detail.no_slots"), "empty")}
       </section>
@@ -163,13 +177,7 @@ function render() {
                   <span>${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
                   ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
                   ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
-                  ${canManage() ? `
-                    <div class="event-signups">
-                      <button class="btn btn-ghost btn-sm" type="button" data-event-signups="${meeting.id}">
-                        ${escapeHtml(t(openSignupsId === meeting.id ? "js.admin.close" : "js.admin.view_signups"))}
-                      </button>
-                      ${openSignupsId === meeting.id ? signupListHtml(meeting) : ""}
-                    </div>` : ""}
+                  ${managerSignups(meeting)}
                 </div>
                 <div class="event-actions">${signupControl(meeting)}</div>
               </li>`).join("")}
