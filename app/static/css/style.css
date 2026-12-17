@@ -2924,6 +2924,31 @@ html[data-theme="dark"] .catalogue-location-label {
   gap: 8px;
 }
 
+.event-signups {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.signup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.signup-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
 .meeting-signups {
   margin-top: 16px;
 }

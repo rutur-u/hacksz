@@ -22,6 +22,29 @@ let session = null;
 let joinMessage = "";
 let leaveMessage = "";
 let eventMessage = "";
+let openSignupsId = null;
+const signupLists = new Map();
+
+function canManage() {
+  const user = session?.user;
+  if (!user || !course) return false;
+  return user.role === "superadmin"
+    || (course.created_by_id != null && course.created_by_id === user.id);
+}
+
+function signupListHtml(meeting) {
+  const entry = signupLists.get(meeting.id);
+  if (!entry) return "";
+  if (entry.loading) return `<p class="muted">${escapeHtml(t("js.admin.loading_signups"))}</p>`;
+  if (entry.error) return `<p class="muted">${escapeHtml(entry.error)}</p>`;
+  if (!entry.items.length) return `<p class="muted">${escapeHtml(t("js.admin.no_signups"))}</p>`;
+  return `<ul class="signup-list">${entry.items.map((item) => `
+    <li>
+      <strong>${escapeHtml(item.full_name)}</strong>
+      <span class="muted">${escapeHtml(item.email)}</span>
+      <span class="muted">${escapeHtml(tf("js.admin.signup_time", { date: formatDate(item.created_at) }))}</span>
+    </li>`).join("")}</ul>`;
+}
 
 function roleLabel(role) {
   return role === "member" ? t("js.my.member") : t("js.my.visitor");
@@ -140,6 +163,13 @@ function render() {
                   <span>${escapeHtml(meeting.room || t("common.room_tbd"))}</span>
                   ${meeting.audience === "members" ? `<span class="pill">${escapeHtml(t("common.members_only"))}</span>` : ""}
                   ${meeting.note ? `<p class="muted">${escapeHtml(meeting.note)}</p>` : ""}
+                  ${canManage() ? `
+                    <div class="event-signups">
+                      <button class="btn btn-ghost btn-sm" type="button" data-event-signups="${meeting.id}">
+                        ${escapeHtml(t(openSignupsId === meeting.id ? "js.admin.close" : "js.admin.view_signups"))}
+                      </button>
+                      ${openSignupsId === meeting.id ? signupListHtml(meeting) : ""}
+                    </div>` : ""}
                 </div>
                 <div class="event-actions">${signupControl(meeting)}</div>
               </li>`).join("")}
@@ -159,6 +189,7 @@ async function toggleSignup(button, meeting, signingUp) {
     );
     meeting.viewer_signed_up = result.signed_up;
     meeting.signup_count = result.signup_count;
+    signupLists.delete(meeting.id);
   } catch (error) {
     eventMessage = error.message;
   }
@@ -194,7 +225,7 @@ async function leave(button) {
   render();
 }
 
-mount.addEventListener("click", (event) => {
+mount.addEventListener("click", async (event) => {
   const joinButton = event.target.closest("[data-join-class]");
   if (joinButton) {
     join(joinButton);
@@ -203,6 +234,28 @@ mount.addEventListener("click", (event) => {
   const leaveButton = event.target.closest("[data-leave-class]");
   if (leaveButton) {
     leave(leaveButton);
+    return;
+  }
+  const signupsButton = event.target.closest("[data-event-signups]");
+  if (signupsButton) {
+    const meetingId = Number(signupsButton.dataset.eventSignups);
+    if (openSignupsId === meetingId) {
+      openSignupsId = null;
+      render();
+      return;
+    }
+    openSignupsId = meetingId;
+    if (!signupLists.has(meetingId)) {
+      signupLists.set(meetingId, { loading: true });
+      render();
+      try {
+        const data = await request(`/api/classes/${classId}/meetings/${meetingId}/signups`);
+        signupLists.set(meetingId, { items: data.items });
+      } catch (error) {
+        signupLists.set(meetingId, { error: error.message });
+      }
+    }
+    render();
     return;
   }
   const signupButton = event.target.closest("[data-event-signup]");

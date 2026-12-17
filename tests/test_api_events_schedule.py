@@ -219,6 +219,37 @@ def test_members_only_event_requires_membership_to_sign_up(
     assert allowed.json()["signup_count"] == 1
 
 
+def test_teacher_owner_sees_named_signup_list(
+    client: TestClient,
+    superadmin: User,
+    admin_user: User,
+    login: Callable[[str, str], None],
+    register: Callable[..., dict[str, object]],
+) -> None:
+    course = _create_class(client, superadmin, login, owner_id=admin_user.id)
+    url = f"/api/classes/{course['id']}/meetings"
+    dated = client.post(url, json=DATED).json()
+
+    register(email="anna@uni.edu", full_name="Anna Lee")
+    login("anna@uni.edu", "secret123")
+    assert client.post(f"{url}/{dated['id']}/signup").status_code == 200
+
+    # The teacher assigned to the club sees the named list of registered people.
+    login(admin_user.email, "staffpass123")
+    signups = client.get(f"{url}/{dated['id']}/signups")
+    assert signups.status_code == 200, signups.text
+    assert signups.json()["total"] == 1
+    assert signups.json()["items"][0]["full_name"] == "Anna Lee"
+    assert signups.json()["items"][0]["email"] == "anna@uni.edu"
+
+    # A different teacher without ownership cannot read it.
+    foreign = _create_class(client, superadmin, login)
+    foreign_url = f"/api/classes/{foreign['id']}/meetings"
+    foreign_dated = client.post(foreign_url, json=DATED).json()
+    login(admin_user.email, "staffpass123")
+    assert client.get(f"{foreign_url}/{foreign_dated['id']}/signups").status_code == 403
+
+
 def _user_id(client: TestClient, email: str) -> int:
     login_needed = client.post(
         "/api/auth/login", json={"identifier": "root@uni.edu", "password": "rootpass123"}
