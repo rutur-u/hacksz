@@ -4,13 +4,13 @@ const mount = document.querySelector("#home-news");
 const PLACEHOLDER_URL = "/static/images/news-placeholder.svg";
 
 function clubNewsCard(post) {
-  // Club news → click goes to club page (/classes/{id})
+  // Club news → click opens the news detail page (/news/{id})
   const imageHtml = post.image_url
     ? `<img src="${escapeHtml(post.image_url)}" alt="" loading="lazy" decoding="async"
          onerror="this.onerror=null;this.src='${PLACEHOLDER_URL}'">`
     : `<img src="${PLACEHOLDER_URL}" alt="" loading="lazy" decoding="async">`;
   return `
-    <a class="news-card news-card-club" href="/classes/${post.class_id}" tabindex="0"
+    <a class="news-card news-card-club" href="/news/${post.id}" tabindex="0"
        aria-label="${escapeHtml(post.title)}">
       <div class="news-card-cover">${imageHtml}</div>
       <div class="news-card-body">
