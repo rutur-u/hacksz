@@ -46,6 +46,7 @@
       const locale = document.documentElement.lang || "en";
       const localizedTitle = post.i18n?.[locale]?.title || post.title;
       const localizedBody = post.i18n?.[locale]?.body || post.body;
+      const localizedExcerpt = post.i18n?.[locale]?.excerpt || post.excerpt || "";
       const localeTitle = post.i18n?.ru?.title ? post.title : "";
 
       let imageHtml = "";
@@ -64,6 +65,7 @@
           ${post.pinned ? `<span class="news-pinned">${escapeHtml(t('js.news.pinned'))}</span> ` : ""}
           <time datetime="${escapeHtml(post.published_at)}">${escapeHtml(timeAgo(post.published_at))}</time>
         </p>
+        ${localizedExcerpt ? `<p class="news-detail-excerpt">${escapeHtml(localizedExcerpt)}</p>` : ""}
         <div class="news-detail-body">
           ${renderNewsBody(localizedBody)}
         </div>
