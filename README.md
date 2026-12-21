@@ -90,6 +90,10 @@ Environment variables (all optional locally):
 | `BOOTSTRAP_ADMIN_NAME`    | `Administrator`      | Display name for the bootstrapped account |
 | `SEED_DEMO`               | `0`                  | `1` loads demo accounts, clubs and launch news |
 | `SEED_DEMO_PASSWORD`      | `demo12345`          | Password for the demo accounts            |
+| `ARK_API_KEY`             | *(empty)*            | Doubao (Volcengine Ark) key; empty disables translation |
+| `ARK_MODEL`               | *(empty)*            | Doubao model name or `ep-...` endpoint id |
+| `ARK_BASE_URL`            | `https://ark.cn-beijing.volces.com/api/v3` | Ark API base URL |
+| `TRANSLATION_TIMEOUT`     | `12`                 | Seconds to wait for one language          |
 
 **First administrator.** Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` on the
 host, deploy once, then remove the password variable. No credentials live in the repository,
@@ -106,6 +110,39 @@ disk-based upload folder would lose every image on redeploy; the database surviv
 limit is 2 MB per image and the format is detected from the file bytes (JPG, PNG, WEBP, GIF),
 not from the browser-supplied content type. If traffic outgrows this, swap the storage in
 `app/api/upload.py` for S3/R2 and keep the same public URL shape.
+
+## Automatic translation (Doubao)
+
+News and clubs keep their primary text in English. When staff save a post or a club,
+`app/translation.py` asks Doubao (Volcengine Ark) for Russian and Chinese versions and
+stores them in the record's `i18n` JSON column. The site then shows the reader's language
+throughout.
+
+- **What is translated:** news `title`, `body`, `excerpt`; club `title`, `description`.
+  Names, room codes, times and links are kept unchanged by the prompt.
+- **Cost control:** each record stores a hash of the text it was translated from. Saving
+  again without editing sends nothing; editing the text retranslates only that record.
+- **Manual edits win:** a translation entered by hand (or via the API) is never overwritten.
+- **Failures are silent:** a timeout or provider error is logged and the post is still
+  saved; readers simply see the English text.
+
+To enable it:
+
+1. Sign in to the Volcengine console, open **Ark / 火山方舟**, activate Doubao and create an
+   API key under **API Key management**.
+2. Create an inference endpoint for a model such as `doubao-1-5-lite-32k` (cheapest option
+   is fine for translation) and copy its `ep-...` id, or use the model name directly.
+3. Set `ARK_API_KEY` and `ARK_MODEL` in the environment (on Render: Environment → add both,
+   then redeploy).
+
+Backfill the content that existed before the key was added:
+
+```powershell
+python -m app.cli translate-content
+```
+
+The command skips everything that already has a translation of its current text, so it is
+safe to run again.
 
 ## Analytics and keep-alive
 

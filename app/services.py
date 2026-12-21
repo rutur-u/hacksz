@@ -12,7 +12,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import schemas
+from app import schemas, translation
 from app.config import SESSION_TTL
 from app.models import (
     AdminApplication,
@@ -627,7 +627,7 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
         code=code,
         title=payload.title.strip(),
         description=_clean(payload.description),
-        i18n=_clean(payload.i18n) or None,
+        i18n=payload.i18n or None,
         category=_clean(payload.category),
         teacher_name=payload.teacher_name.strip(),
         teacher_contact=_clean(payload.teacher_contact),
@@ -672,11 +672,14 @@ def create_class(db: Session, actor: User, payload: schemas.ClassCreate) -> Extr
     )
     db.commit()
 
+    if translation.translate_record(course, ("title", "description")):
+        db.commit()
+
     # Auto-publish a news card announcing the new club.
     try:
         news = NewsPost(
-            title=f"Новый клуб: {course.title}",
-            body=f"Преподаватель: {course.teacher_name}",
+            title=f"New club: {course.title}",
+            body=f"Teacher: {course.teacher_name}",
             excerpt=None,
             class_id=course.id,
             audience="public",
@@ -727,6 +730,10 @@ def update_class(
         payload={"fields": sorted(changes)},
     )
     db.commit()
+
+    if translation.translate_record(course, ("title", "description")):
+        db.commit()
+
     db.refresh(course)
     return course
 
@@ -1159,7 +1166,7 @@ def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPo
         body=payload.body.strip(),
         excerpt=_clean(payload.excerpt),
         image_url=_clean(payload.image_url),
-        i18n=_clean(payload.i18n) or None,
+        i18n=payload.i18n or None,
         class_id=payload.class_id,
         audience=payload.audience,
         author_id=actor.id,
@@ -1176,6 +1183,10 @@ def create_news(db: Session, actor: User, payload: schemas.NewsCreate) -> NewsPo
         entity_id=post.id,
     )
     db.commit()
+
+    if translation.translate_record(post, ("title", "body", "excerpt")):
+        db.commit()
+
     db.refresh(post)
     return post
 
@@ -1220,6 +1231,10 @@ def update_news(
         payload={"fields": sorted(changes)},
     )
     db.commit()
+
+    if translation.translate_record(post, ("title", "body", "excerpt")):
+        db.commit()
+
     db.refresh(post)
     return post
 

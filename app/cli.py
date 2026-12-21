@@ -23,7 +23,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import schemas, services
+from app import schemas, services, translation
 from app.db import SessionLocal
 from app.models import (
     ClassStatus,
@@ -257,6 +257,26 @@ def clean_catalog(hide_codes: list[str]) -> tuple[int, int, int]:
     return normalised, hidden, images_cleared
 
 
+def translate_content() -> tuple[int, int]:
+    """Translate existing news and clubs that lack Russian or Chinese text.
+
+    Returns how many posts and clubs actually changed. Records that already
+    carry a translation of the current text are skipped, so the command is safe
+    to run again and costs nothing for unchanged content.
+    """
+    posts_changed = 0
+    clubs_changed = 0
+    with SessionLocal() as db:
+        for post in db.scalars(select(NewsPost)).all():
+            if translation.translate_record(post, ("title", "body", "excerpt")):
+                posts_changed += 1
+        for course in db.scalars(select(ExtraClass)).all():
+            if translation.translate_record(course, ("title", "description")):
+                clubs_changed += 1
+        db.commit()
+    return posts_changed, clubs_changed
+
+
 def prune_media(older_than_days: int = 7) -> int:
     """Delete stored images no news post points at any more.
 
@@ -332,6 +352,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Keep assets younger than this many days (default: 7)",
     )
 
+    subparsers.add_parser(
+        "translate-content",
+        help="Fill missing Russian and Chinese translations for existing news and clubs",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "create-superadmin":
         user = create_superadmin(args.email, args.full_name, args.password or _prompt_password())
@@ -353,6 +378,12 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "prune-media":
         removed = prune_media(args.older_than_days)
         print(f"Media pruned: {removed} unused images deleted")
+    elif args.command == "translate-content":
+        if not translation.enabled():
+            print("Set ARK_API_KEY and ARK_MODEL first; nothing was translated")
+            return 1
+        posts, clubs = translate_content()
+        print(f"Translated {posts} news posts and {clubs} clubs")
     return 0
 
 

@@ -22,3 +22,9 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
+      # Doubao translation. Both values are required; without them the site
+      # saves content in English only. ARK_MODEL is a model name or "ep-..." id.
+      - key: ARK_API_KEY
+        sync: false
+      - key: ARK_MODEL
+        sync: false

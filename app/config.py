@@ -47,3 +47,13 @@ SEED_DEMO_PASSWORD = os.getenv("SEED_DEMO_PASSWORD", "demo12345")
 # deployment does not advertise every route; turn on locally with
 # EXPOSE_API_DOCS=1 when you need the schema.
 EXPOSE_API_DOCS = os.getenv("EXPOSE_API_DOCS", "0") == "1"
+
+# Automatic translation of news and club text through Doubao (Volcengine Ark).
+# Both the key and the model must be set; otherwise saving keeps the original
+# language and the site falls back to English, which is the primary language.
+ARK_API_KEY = os.getenv("ARK_API_KEY", "").strip()
+ARK_BASE_URL = os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3").rstrip("/")
+# Model name (for example "doubao-1-5-lite-32k-250115") or an endpoint id
+# ("ep-...") created in the Ark console.
+ARK_MODEL = os.getenv("ARK_MODEL", "").strip()
+TRANSLATION_TIMEOUT = float(os.getenv("TRANSLATION_TIMEOUT", "12"))
