@@ -42,11 +42,13 @@
         </button>
       </div>
       <button class="btn btn-primary" type="submit">{{ t('auth.login_title') }}</button>
+      {% if mail_enabled %}
       <p class="muted">
         <button type="button" class="btn btn-ghost btn-sm" id="forgot-toggle">
           {{ t('auth.forgot_password') }}
         </button>
       </p>
+      {% endif %}
     </form>
 
     <form id="forgot-form" class="stack-form" hidden novalidate>

@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import content, i18n, services
+from app import content, i18n, mailer, services
 from app.api import api_router
 from app.config import (
     BOOTSTRAP_ADMIN_EMAIL,
@@ -577,6 +577,7 @@ def render(request: Request, template_name: str, active: str, **context: object)
             ) or default,
             "site_emblem": "/static/images/og-preview.svg",
             "site_news_placeholder": "/static/images/news-placeholder.svg",
+            "mail_enabled": mailer.configured(),
             **context,
         },
     )

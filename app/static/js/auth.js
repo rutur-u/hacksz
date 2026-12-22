@@ -403,13 +403,15 @@ document.querySelector("#verify-resend").addEventListener("click", async (event)
 });
 
 document.querySelector("#verify-back").addEventListener("click", showAuthForms);
-document.querySelector("#forgot-cancel").addEventListener("click", () => {
+// The recovery entry point only exists when an email provider is configured,
+// so every listener below is optional.
+document.querySelector("#forgot-cancel")?.addEventListener("click", () => {
   forgotForm.hidden = true;
   loginForm.hidden = false;
   forgotToggle.closest("p").hidden = false;
 });
 
-forgotToggle.addEventListener("click", () => {
+forgotToggle?.addEventListener("click", () => {
   const email = loginForm.querySelector("#login-identifier").value.trim();
   if (email) forgotForm.querySelector("#forgot-email").value = email;
   loginForm.hidden = true;
