@@ -70,6 +70,42 @@ def test_login_me_logout_cycle(
     assert client.get("/api/auth/me").status_code == 401
 
 
+def test_register_rejects_duplicate_student_number(
+    client: TestClient, register: Callable[..., dict[str, object]]
+) -> None:
+    register(email="first@uni.edu", student_number="202600777")
+
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "second@uni.edu",
+            "password": "secret123",
+            "full_name": "Second Student",
+            "student_number": "202600777",
+        },
+    )
+
+    assert response.status_code == 409
+    assert "student number" in response.json()["detail"].lower()
+
+
+def test_register_rejects_blank_full_name(client: TestClient) -> None:
+    response = client.post(
+        "/api/auth/register",
+        json={"email": "blank@uni.edu", "password": "secret123", "full_name": "   "},
+    )
+
+    assert response.status_code == 422
+
+
+def test_register_trims_full_name(
+    client: TestClient, register: Callable[..., dict[str, object]]
+) -> None:
+    body = register(full_name="  Anna Lee  ")
+
+    assert body["full_name"] == "Anna Lee"
+
+
 def test_login_rejects_wrong_password(
     client: TestClient, register: Callable[..., dict[str, object]]
 ) -> None:

@@ -61,6 +61,14 @@ class RegisterRequest(BaseModel):
     study_year: int | None = Field(default=None, ge=1, le=8)
     phone: str | None = Field(default=None, max_length=32)
 
+    @field_validator("full_name")
+    @classmethod
+    def _name_is_not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("full_name must contain at least 2 visible characters")
+        return cleaned
+
 
 class LoginRequest(BaseModel):
     identifier: str = Field(min_length=2, max_length=255)

@@ -58,6 +58,16 @@ def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)) ->
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists",
         ) from exc
+    except services.StudentNumberAlreadyRegistered as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This student number is already registered",
+        ) from exc
+    except services.RegistrationConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account conflicts with an existing one",
+        ) from exc
     except services.ServiceError as exc:
         if "Username already taken" in str(exc):
             raise HTTPException(

@@ -10,6 +10,7 @@ import secrets
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import schemas, translation
@@ -51,6 +52,17 @@ class EmailAlreadyRegistered(ServiceError):
     def __init__(self, email: str) -> None:
         super().__init__(f"Email already registered: {email}")
         self.email = email
+
+
+class StudentNumberAlreadyRegistered(ServiceError):
+    """The student number is unique across profiles; the database enforces it."""
+
+    def __init__(self, student_number: str) -> None:
+        super().__init__(f"Student number already registered: {student_number}")
+
+
+class RegistrationConflict(ServiceError):
+    """A unique column was taken between the check and the insert."""
 
 
 class PendingApplicationExists(ServiceError):
@@ -230,6 +242,14 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
             raise ServiceError(f"Username already taken: {username}")
         username = username.lower()
 
+    student_number = _clean(payload.student_number)
+    if student_number is not None and db.scalar(
+        select(StudentProfile.student_number).where(
+            StudentProfile.student_number == student_number
+        )
+    ) is not None:
+        raise StudentNumberAlreadyRegistered(student_number)
+
     user = User(
         email=email,
         username=username,
@@ -239,21 +259,27 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
         status=UserStatus.ACTIVE,
     )
     user.student_profile = StudentProfile(
-        student_number=_clean(payload.student_number),
+        student_number=student_number,
         faculty=_clean(payload.faculty),
         study_year=payload.study_year,
         phone=_clean(payload.phone),
     )
     db.add(user)
-    db.flush()
-    log_event(
-        db,
-        actor_id=user.id,
-        action="student.registered",
-        entity_type="user",
-        entity_id=user.id,
-    )
-    db.commit()
+    try:
+        db.flush()
+        log_event(
+            db,
+            actor_id=user.id,
+            action="student.registered",
+            entity_type="user",
+            entity_id=user.id,
+        )
+        db.commit()
+    except IntegrityError as exc:
+        # Two registrations raced past the checks above; the database still
+        # rejected the duplicate, so report a conflict instead of a 500.
+        db.rollback()
+        raise RegistrationConflict("Registration conflicted with an existing account") from exc
     db.refresh(user)
     return user
 
