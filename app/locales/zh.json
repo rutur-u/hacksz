@@ -551,5 +551,10 @@
   "js.detail.event_past": "已结束",
   "js.detail.signin_event": "登录后报名",
   "js.detail.saving": "保存中…",
-  "js.admin.signups_title_weekly": "{weekday} 报名名单"
+  "js.admin.signups_title_weekly": "{weekday} 报名名单",
+  "js.admin.revoke_admin": "撤销权限",
+  "js.admin.revoke_admin_title": "撤销管理员权限？",
+  "js.admin.revoke_admin_confirm": "确定撤销 {name} 的管理员权限吗？其登录会话将被终止，所属俱乐部将转交给您。",
+  "js.admin.revoking": "正在撤销…",
+  "js.admin.admin_revoked": "已撤销管理员权限。"
 }

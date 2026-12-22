@@ -9,7 +9,7 @@ import secrets
 
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import schemas, translation
@@ -161,6 +161,14 @@ class AlreadyAdmin(ServiceError):
 
 class CannotGrantRole(ServiceError):
     pass
+
+
+class NotAnAdmin(ServiceError):
+    """The target account does not hold the admin role."""
+
+
+class CannotRevokeRole(ServiceError):
+    """The main admin (superadmin) role cannot be revoked."""
 
 
 class ClassNotJoinable(ServiceError):
@@ -460,6 +468,51 @@ def grant_admin(
     db.commit()
     db.refresh(user)
     return user
+
+
+def revoke_admin(db: Session, target_user_id: int, actor: User) -> tuple[User, int]:
+    """The main admin turns an admin back into a student.
+
+    Active sessions are revoked immediately, the admin profile is removed, and
+    clubs owned by that admin are reassigned to the acting main admin so they
+    never stay with an account that can no longer manage them.
+    """
+    user = db.get(User, target_user_id)
+    if user is None:
+        raise UserNotFound(target_user_id)
+    if user.role == Role.SUPERADMIN:
+        raise CannotRevokeRole()
+    if user.role != Role.ADMIN:
+        raise NotAnAdmin()
+
+    now = utcnow()
+    user.role = Role.STUDENT
+    profile = user.admin_profile
+    if profile is not None:
+        db.delete(profile)
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None)
+        )
+    ).all()
+    for session in sessions:
+        session.revoked_at = now
+    reassigned = db.execute(
+        update(ExtraClass)
+        .where(ExtraClass.created_by_id == user.id)
+        .values(created_by_id=actor.id)
+    ).rowcount or 0
+    log_event(
+        db,
+        actor_id=actor.id,
+        action="admin.revoked",
+        entity_type="user",
+        entity_id=user.id,
+        payload={"reassigned_clubs": reassigned},
+    )
+    db.commit()
+    db.refresh(user)
+    return user, reassigned
 
 
 def join_class(db: Session, class_id: int, user: User) -> ClassMembership:

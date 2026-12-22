@@ -173,6 +173,14 @@ class AdminGrantRequest(BaseModel):
     department: str | None = Field(default=None, max_length=120)
 
 
+class AdminRevokeOut(BaseModel):
+    """Result of taking the admin role back from a staff account."""
+
+    user_id: int
+    role: Role
+    reassigned_clubs: int = 0
+
+
 class MeetingCreate(BaseModel):
     weekday: int | None = Field(
         default=None, ge=0, le=6, description="0 = Monday, 6 = Sunday; derived from date when set"
