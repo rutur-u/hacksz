@@ -5,24 +5,48 @@
 
 {% block content %}
 <section class="landing-hero">
-  <p class="hero-kicker">{{ t('home.hero_kicker') }}</p>
-  <h1>{{ t('home.hero_title') }}</h1>
-  <p class="hero-subtitle">{{ t('home.hero_subtitle') }}</p>
-  <a class="hero-button" href="/classes">{{ t('home.hero_cta') }} {{ icon("arrow-right") }}</a>
+  <div class="hero-copy">
+    <p class="hero-kicker">{{ t('home.hero_kicker') }}</p>
+    <h1>{{ t('home.hero_title') }}</h1>
+    <p class="hero-subtitle">{{ t('home.hero_subtitle') }}</p>
+    <a class="hero-button" href="/classes">{{ t('home.hero_cta') }} {{ icon("arrow-right") }}</a>
+  </div>
+  <div class="hero-visual" aria-hidden="true">
+    <span class="hero-glow hero-glow-a"></span>
+    <span class="hero-glow hero-glow-b"></span>
+    <figure class="hero-photo-frame">
+      <img class="hero-photo"
+           src="{{ url_for('static', path='images/smbu-campus-hero.jpg') }}"
+           alt="" loading="eager">
+      <figcaption class="hero-photo-caption">SMBU</figcaption>
+    </figure>
+    <span class="hero-panda">
+      <img src="{{ url_for('static', path='images/panda-icon-512.png') }}" alt="">
+    </span>
+  </div>
 </section>
 
 <dl class="stats-row" aria-label="{{ t('home.stats_label') }}">
   <div class="stat">
-    <dt>{{ t('home.stats_clubs') }}</dt>
-    <dd>{{ stats.clubs }}</dd>
+    <span class="stat-icon" aria-hidden="true">{{ icon("search") }}</span>
+    <div class="stat-body">
+      <dt>{{ t('home.stats_clubs') }}</dt>
+      <dd>{{ stats.clubs }}</dd>
+    </div>
   </div>
   <div class="stat">
-    <dt>{{ t('home.stats_members') }}</dt>
-    <dd>{{ stats.members }}</dd>
+    <span class="stat-icon" aria-hidden="true">{{ icon("user") }}</span>
+    <div class="stat-body">
+      <dt>{{ t('home.stats_members') }}</dt>
+      <dd>{{ stats.members }}</dd>
+    </div>
   </div>
   <div class="stat">
-    <dt>{{ t('home.stats_meetings') }}</dt>
-    <dd>{{ stats.meetings }}</dd>
+    <span class="stat-icon" aria-hidden="true">{{ icon("calendar") }}</span>
+    <div class="stat-body">
+      <dt>{{ t('home.stats_meetings') }}</dt>
+      <dd>{{ stats.meetings }}</dd>
+    </div>
   </div>
 </dl>
 
@@ -38,7 +62,14 @@
   {% if clubs %}
   <div class="club-grid">
     {% for club in clubs %}
+    {% set category = (club.category or "") | lower %}
+    {% if "体育" in category or "sport" in category or "спорт" in category %}{% set emoji = "⚽" %}
+    {% elif "艺术" in category or "art" in category or "искус" in category %}{% set emoji = "🎨" %}
+    {% elif "科技" in category or "tech" in category or "техно" in category %}{% set emoji = "🤖" %}
+    {% elif "语言" in category or "lang" in category or "язык" in category %}{% set emoji = "🎵" %}
+    {% else %}{% set emoji = "✨" %}{% endif %}
     <a class="club-card club-card-popular" href="/classes/{{ club.id }}" aria-label="{{ localized(club.title, club.i18n, 'title') }}">
+      <span class="club-card-cover" aria-hidden="true">{{ emoji }}</span>
       <h3>{{ localized(club.title, club.i18n, 'title') }}</h3>
       <p class="club-instructor">{{ club.teacher_name }}</p>
       <p class="club-members">
@@ -48,12 +79,29 @@
           {{ club.member_count }} {{ t('admin.classes.members') }}
         {% endif %}
       </p>
+      <span class="club-card-arrow" aria-hidden="true">{{ icon("arrow-right") }}</span>
     </a>
     {% endfor %}
   </div>
   {% else %}
   <div class="state" role="status">{{ t('home.clubs_empty') }}</div>
   {% endif %}
+</section>
+
+<section class="section campus-section" aria-labelledby="campus-title">
+  <div class="campus-card">
+    <figure class="campus-photo">
+      <img src="{{ url_for('static', path='images/campus-life.jpg') }}"
+           alt="" loading="lazy">
+      <figcaption class="campus-photo-caption">SMBU</figcaption>
+    </figure>
+    <div class="campus-copy">
+      <p class="eyebrow">SMBU</p>
+      <h2 id="campus-title">{{ t('site.name') }}</h2>
+      <p class="muted">{{ t('site.description') }}</p>
+      <a class="clubs-more" href="/classes">{{ t('home.hero_cta') }} {{ icon("arrow-right") }}</a>
+    </div>
+  </div>
 </section>
 
 <section class="section portal-section" aria-labelledby="start-title">

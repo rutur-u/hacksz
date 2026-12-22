@@ -364,6 +364,19 @@ html[data-theme="dark"] .club-teacher-line {
   color: var(--ink-soft);
 }
 
+html[data-theme="dark"] .club-card-popular .club-instructor {
+  color: var(--ink-soft);
+}
+
+html[data-theme="dark"] .club-card-popular .club-members {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .stat-icon {
+  background: rgba(99, 102, 241, 0.2);
+  color: #a5b4fc;
+}
+
 html[data-theme="dark"] .club-meta-label {
   color: var(--muted);
 }
@@ -1167,13 +1180,19 @@ html[data-theme="dark"] .state-empty {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 44px;
   margin-top: 32px;
-  padding: 88px 48px;
+  padding: 64px 56px;
   border-radius: 32px;
-  background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
+  background:
+    radial-gradient(720px 320px at 88% 0%, rgba(255, 255, 255, 0.18), transparent 62%),
+    linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
   box-shadow: 0 28px 64px -36px rgba(79, 70, 229, 0.65);
   color: #fff;
-  text-align: center;
+  text-align: left;
 }
 
 .landing-hero::before,
@@ -1199,28 +1218,41 @@ html[data-theme="dark"] .state-empty {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 68%);
 }
 
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+}
+
 .hero-kicker {
+  display: inline-flex;
+  align-items: center;
   margin: 0 0 18px;
-  color: rgba(255, 255, 255, 0.74);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.2em;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .landing-hero h1 {
   margin: 0 0 20px;
   color: #fff;
-  font-size: 48px;
+  font-size: clamp(2.5rem, 4.2vw, 3.5rem);
   font-weight: 750;
-  line-height: 1.15;
+  line-height: 1.12;
   letter-spacing: -0.04em;
 }
 
 .hero-subtitle {
-  max-width: 620px;
-  margin: 0 auto 30px;
+  max-width: 46ch;
+  margin: 0 0 30px;
   color: rgba(255, 255, 255, 0.84);
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.8;
 }
 
@@ -1256,19 +1288,156 @@ html[data-theme="dark"] .state-empty {
   letter-spacing: 0.015em;
 }
 
+.hero-visual {
+  position: relative;
+  z-index: 0;
+  min-height: 430px;
+}
+
+.hero-photo-frame {
+  position: absolute;
+  inset: 0 4% 0 2%;
+  margin: 0;
+  overflow: hidden;
+  border: 6px solid rgba(255, 255, 255, 0.18);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 34px 60px -28px rgba(23, 10, 60, 0.7);
+  transform: rotate(-1.6deg);
+}
+
+.hero-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-photo-frame::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 0;
+  height: 42%;
+  background: linear-gradient(transparent, rgba(17, 24, 39, 0.5));
+  pointer-events: none;
+}
+
+.hero-photo-caption {
+  position: absolute;
+  z-index: 1;
+  right: 14px;
+  bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.hero-panda {
+  position: absolute;
+  left: -6px;
+  bottom: -10px;
+  width: 108px;
+  height: 108px;
+  padding: 8px;
+  border-radius: 30px;
+  background: #fff;
+  box-shadow: 0 20px 40px -18px rgba(23, 10, 60, 0.8);
+  transform: rotate(6deg);
+  animation: panda-float 6s ease-in-out infinite;
+}
+
+.hero-panda img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: cover;
+}
+
+.hero-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero-glow-a {
+  top: -34px;
+  right: -28px;
+  width: 160px;
+  height: 160px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32), transparent 70%);
+}
+
+.hero-glow-b {
+  bottom: -70px;
+  left: -50px;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.45), transparent 70%);
+}
+
+@keyframes panda-float {
+  0%,
+  100% {
+    transform: rotate(6deg) translateY(0);
+  }
+
+  50% {
+    transform: rotate(6deg) translateY(-8px);
+  }
+}
+
 .stats-row {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 42px 0 68px;
+  gap: 18px;
+  max-width: 900px;
+  margin: -38px auto 0;
+  padding: 0 0 64px;
 }
 
 .stat {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   margin: 0;
-  text-align: center;
+  padding: 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 18px 38px -26px rgba(15, 23, 42, 0.45);
+  text-align: left;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 22px 44px -24px rgba(15, 23, 42, 0.5);
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #eef2ff;
+  color: #4F46E5;
+}
+
+.stat-body {
+  display: flex;
+  flex-direction: column;
 }
 
 .stat dt {
@@ -1278,11 +1447,11 @@ html[data-theme="dark"] .state-empty {
 
 .stat dd {
   order: -1;
-  margin: 0 0 8px;
-  color: #111827;
-  font-size: 38px;
+  margin: 0 0 2px;
+  color: var(--ink);
+  font-size: 30px;
   font-weight: 750;
-  line-height: 1.1;
+  line-height: 1.05;
   letter-spacing: -0.04em;
 }
 
@@ -1323,6 +1492,73 @@ html[data-theme="dark"] .state-empty {
 .clubs-more .icon {
   width: 16px;
   height: 16px;
+}
+
+/* ---------- Campus feature ---------- */
+
+.campus-section {
+  padding-top: 12px;
+}
+
+.campus-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 36px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.campus-photo {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  aspect-ratio: 16 / 10;
+  background: var(--surface-2);
+}
+
+.campus-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.campus-photo-caption {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.campus-copy {
+  padding: 8px 28px 8px 0;
+}
+
+.campus-copy .eyebrow {
+  margin: 0 0 10px;
+}
+
+.campus-copy h2 {
+  margin: 0 0 12px;
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  letter-spacing: -0.03em;
+}
+
+.campus-copy p {
+  margin: 0 0 20px;
 }
 
 .club-grid {
@@ -1499,10 +1735,29 @@ html[data-theme="dark"] .club-chip-location {
 }
 
 .club-card-popular {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 18px 20px;
+  gap: 4px;
+  padding: 0 20px 20px;
+}
+
+.club-card-cover {
+  display: grid;
+  place-items: center;
+  height: 92px;
+  margin: 0 -20px 16px;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(124, 58, 237, 0.18));
+  font-size: 38px;
+  line-height: 1;
+}
+
+.club-card:nth-child(2n) .club-card-cover {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(249, 115, 22, 0.16));
+}
+
+.club-card:nth-child(3n) .club-card-cover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(59, 130, 246, 0.16));
 }
 
 .club-card-popular h3 {
@@ -1526,6 +1781,18 @@ html[data-theme="dark"] .club-chip-location {
   color: #6b7280;
 }
 
+.club-card-arrow {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  color: #4F46E5;
+}
+
+.club-card-arrow .icon {
+  width: 16px;
+  height: 16px;
+}
+
 .club-card-foot {
   display: flex;
   align-items: center;
@@ -1542,12 +1809,45 @@ html[data-theme="dark"] .club-chip-location {
   .club-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    padding: 48px 40px;
+  }
+
+  .hero-copy {
+    max-width: none;
+  }
+
+  .hero-visual {
+    width: 100%;
+    max-width: 560px;
+    min-height: 360px;
+    margin: 0 auto;
+  }
+
+  .stats-row {
+    grid-template-columns: 1fr;
+    max-width: 520px;
+    margin-top: 24px;
+    padding-bottom: 48px;
+  }
+
+  .campus-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .campus-copy {
+    padding: 8px 18px 20px;
+  }
 }
 
 @media (max-width: 640px) {
   .landing-hero {
     margin-top: 20px;
-    padding: 58px 20px;
+    padding: 44px 22px;
     border-radius: 24px;
   }
 
@@ -1560,12 +1860,32 @@ html[data-theme="dark"] .club-chip-location {
     line-height: 1.75;
   }
 
-  .stats-row {
-    padding: 34px 0 50px;
+  .hero-visual {
+    min-height: 300px;
+  }
+
+  .hero-photo-frame {
+    inset: 0;
+    border-width: 5px;
+    border-radius: 22px;
+  }
+
+  .hero-panda {
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+  }
+
+  .hero-panda img {
+    border-radius: 18px;
+  }
+
+  .stat {
+    padding: 16px 18px;
   }
 
   .stat dd {
-    font-size: 32px;
+    font-size: 28px;
   }
 
   .clubs-section .section-head h2 {
@@ -1575,11 +1895,20 @@ html[data-theme="dark"] .club-chip-location {
   .club-grid {
     grid-template-columns: 1fr;
   }
+
+  .campus-card {
+    padding: 12px;
+    border-radius: 22px;
+  }
+
+  .campus-photo {
+    aspect-ratio: 4 / 3;
+  }
 }
 
 @media (max-width: 380px) {
   .stat dd {
-    font-size: 28px;
+    font-size: 26px;
   }
 }
 
