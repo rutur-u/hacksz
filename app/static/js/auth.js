@@ -24,6 +24,15 @@ const registerForm = document.querySelector("#register-form");
 const applicationForm = document.querySelector("#application-form");
 const applicationNotice = document.querySelector("#application-notice");
 const adminCta = document.querySelector("#admin-cta");
+const forgotForm = document.querySelector("#forgot-form");
+const forgotToggle = document.querySelector("#forgot-toggle");
+const verifyPanel = document.querySelector("#verify-panel");
+const verifyForm = document.querySelector("#verify-form");
+const resetPanel = document.querySelector("#reset-panel");
+const resetForm = document.querySelector("#reset-form");
+
+// Address waiting for its six-digit code; needed by the resend button.
+let pendingEmail = "";
 
 // ---------------------------------------------------------------------------
 // Password show/hide toggle (every field with [data-password-toggle])
@@ -256,6 +265,8 @@ loginForm.addEventListener("submit", async (event) => {
       account.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   } catch (error) {
+    // 403 means the password is right but the address is still unconfirmed.
+    if (error.status === 403) showVerifyPanel(identifier.value.trim());
     showFeedback(error.message, "error");
   } finally {
     setBusy(button, false);
@@ -298,7 +309,7 @@ registerForm.addEventListener("submit", async (event) => {
   setBusy(button, true, t("js.auth.creating"));
   showFeedback("");
   try {
-    await request("/api/auth/register", {
+    const created = await request("/api/auth/register", {
       method: "POST",
       body: {
         username: optional(data.get("username")),
@@ -312,16 +323,168 @@ registerForm.addEventListener("submit", async (event) => {
       },
     });
     registerForm.reset();
-    document.querySelector("#login-identifier").value = emailValue;
-    showFeedback(t("js.auth.ready"));
-    window.location.hash = "login";
-    document.querySelector("#login-password").focus();
+    if (created?.status === "pending") {
+      showVerifyPanel(emailValue);
+      showFeedback(t("js.auth.confirm_needed"));
+    } else {
+      document.querySelector("#login-identifier").value = emailValue;
+      showFeedback(t("js.auth.ready"));
+      window.location.hash = "login";
+      document.querySelector("#login-password").focus();
+    }
   } catch (error) {
     showFeedback(error.message, "error");
   } finally {
     setBusy(button, false);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Email confirmation and password recovery
+// ---------------------------------------------------------------------------
+
+function showVerifyPanel(email) {
+  pendingEmail = email;
+  forms.hidden = true;
+  resetPanel.hidden = true;
+  verifyPanel.hidden = false;
+  document.querySelector("#verify-lead").textContent = tf("js.auth.verify_sent", { email });
+  verifyForm.reset();
+  document.querySelector("#verify-code").focus();
+  verifyPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function showAuthForms() {
+  verifyPanel.hidden = true;
+  resetPanel.hidden = true;
+  forms.hidden = false;
+  window.location.hash = "login";
+  document.querySelector("#login-identifier").focus();
+}
+
+verifyForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearFieldErrors(verifyForm);
+  const code = document.querySelector("#verify-code");
+  if (!validateField(code)) return;
+
+  const button = verifyForm.querySelector("button[type=submit]");
+  setBusy(button, true, t("js.auth.checking_code"));
+  showFeedback("");
+  try {
+    await request("/api/auth/verify-email", {
+      method: "POST",
+      body: { email: pendingEmail, code: code.value.trim() },
+    });
+    await refreshMe();
+    verifyPanel.hidden = true;
+    showFeedback(t("js.auth.email_confirmed"));
+  } catch (error) {
+    showFeedback(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+document.querySelector("#verify-resend").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  setBusy(button, true, t("js.auth.sending"));
+  try {
+    await request("/api/auth/resend-verification", {
+      method: "POST",
+      body: { email: pendingEmail },
+    });
+    showFeedback(t("js.auth.code_resent"));
+  } catch (error) {
+    showFeedback(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+document.querySelector("#verify-back").addEventListener("click", showAuthForms);
+document.querySelector("#forgot-cancel").addEventListener("click", () => {
+  forgotForm.hidden = true;
+  loginForm.hidden = false;
+  forgotToggle.closest("p").hidden = false;
+});
+
+forgotToggle.addEventListener("click", () => {
+  const email = loginForm.querySelector("#login-identifier").value.trim();
+  if (email) forgotForm.querySelector("#forgot-email").value = email;
+  loginForm.hidden = true;
+  forgotToggle.closest("p").hidden = true;
+  forgotForm.hidden = false;
+  forgotForm.querySelector("#forgot-email").focus();
+});
+
+forgotForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearFieldErrors(forgotForm);
+  const email = forgotForm.querySelector("#forgot-email");
+  if (!validateField(email)) return;
+
+  const button = forgotForm.querySelector("button[type=submit]");
+  setBusy(button, true, t("js.auth.sending"));
+  showFeedback("");
+  try {
+    await request("/api/auth/forgot-password", {
+      method: "POST",
+      body: { email: email.value.trim() },
+    });
+    forgotForm.hidden = true;
+    forgotToggle.closest("p").hidden = false;
+    loginForm.hidden = false;
+    showFeedback(t("js.auth.reset_sent"));
+  } catch (error) {
+    showFeedback(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+resetForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearFieldErrors(resetForm);
+  const password = document.querySelector("#reset-password");
+  const confirm = document.querySelector("#reset-confirm");
+  if (!validateField(password)) return;
+  if (password.value !== confirm.value) {
+    showFieldError(confirm, t("auth.passwords_mismatch"));
+    return;
+  }
+
+  const button = resetForm.querySelector("button[type=submit]");
+  setBusy(button, true, t("js.auth.saving"));
+  showFeedback("");
+  try {
+    await request("/api/auth/reset-password", {
+      method: "POST",
+      body: { token: resetForm.dataset.token, password: password.value },
+    });
+    resetForm.reset();
+    delete resetForm.dataset.token;
+    window.history.replaceState(null, "", window.location.pathname);
+    showAuthForms();
+    showFeedback(t("js.auth.password_updated"));
+  } catch (error) {
+    showFeedback(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+function openResetLink() {
+  const token = new URLSearchParams(window.location.search).get("reset_token");
+  if (!token) return;
+  resetForm.dataset.token = token;
+  forms.hidden = true;
+  verifyPanel.hidden = true;
+  account.hidden = true;
+  resetPanel.hidden = false;
+  window.history.replaceState(null, "", window.location.pathname);
+  document.querySelector("#reset-password").focus();
+}
 
 // ---------------------------------------------------------------------------
 // Applications form
@@ -363,7 +526,13 @@ document.querySelector("#account-logout").addEventListener("click", (event) => {
 initPasswordToggles();
 
 window.addEventListener("auth:changed", (event) => renderSession(event.detail));
-getMe().then(renderSession).catch((error) => {
-  forms.hidden = false;
-  showFeedback(error.message, "error");
-});
+getMe()
+  .then((session) => {
+    renderSession(session);
+    openResetLink();
+  })
+  .catch((error) => {
+    forms.hidden = false;
+    showFeedback(error.message, "error");
+    openResetLink();
+  });

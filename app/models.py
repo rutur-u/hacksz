@@ -42,8 +42,15 @@ class Role(StrEnum):
 
 
 class UserStatus(StrEnum):
+    # Registered but the address is not confirmed yet: no session is issued.
+    PENDING = "pending"
     ACTIVE = "active"
     SUSPENDED = "suspended"
+
+
+class EmailTokenKind(StrEnum):
+    VERIFY = "verify"
+    RESET = "reset"
 
 
 class ApplicationStatus(StrEnum):
@@ -99,6 +106,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Null until the person proves they can read the mailbox they signed up with.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     student_profile: Mapped[StudentProfile | None] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
@@ -185,6 +194,34 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    user: Mapped[User] = relationship()
+
+
+class EmailToken(Base):
+    """A single-use code or link mailed to an address.
+
+    Serves both email confirmation (six-digit code) and password recovery
+    (long random token in a link). Only the SHA-256 hash is stored, so a
+    database leak cannot be replayed, and a used row keeps its timestamp
+    instead of being deleted so the attempt stays auditable.
+    """
+
+    __tablename__ = "email_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[EmailTokenKind] = mapped_column(
+        enum_column(EmailTokenKind, "email_token_kind"), index=True
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), index=True)
+    # Wrong guesses against this row; the row dies at the configured limit.
+    attempts: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     user: Mapped[User] = relationship()
 

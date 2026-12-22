@@ -1,4 +1,4 @@
-"""Registration, login, logout and the current-user endpoint."""
+"""Registration, login, logout, email confirmation and password recovery."""
 
 from __future__ import annotations
 
@@ -49,6 +49,21 @@ def _too_many_attempts() -> HTTPException:
     )
 
 
+def _start_session(response: Response, user: User, db: Session) -> None:
+    """Issue the cookie for an account that has just proven who it is."""
+    token, expires_at = services.create_session(db, user)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        expires=expires_at.replace(tzinfo=timezone.utc),
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
+    )
+
+
 @router.post("/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)) -> User:
     try:
@@ -76,6 +91,7 @@ def register(payload: schemas.RegisterRequest, db: Session = Depends(get_db)) ->
             ) from exc
         raise
 
+
 @router.post("/login", response_model=schemas.UserOut)
 def login(
     payload: schemas.LoginRequest,
@@ -87,7 +103,13 @@ def login(
     if len(failures) >= LOGIN_FAILURE_LIMIT:
         raise _too_many_attempts()
 
-    user = services.authenticate(db, identifier, payload.password)
+    try:
+        user = services.authenticate(db, identifier, payload.password)
+    except services.EmailNotVerified as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Confirm your email address before signing in",
+        ) from exc
     if user is None:
         failures.append(time.monotonic())
         _login_failures[identifier.strip().lower()] = failures
@@ -97,19 +119,71 @@ def login(
         )
     _login_failures.pop(identifier.strip().lower(), None)
 
-    token, expires_at = services.create_session(db, user)
-    max_age = int(SESSION_TTL.total_seconds())
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        max_age=max_age,
-        expires=expires_at.replace(tzinfo=timezone.utc),
-        httponly=True,
-        samesite="lax",
-        secure=COOKIE_SECURE,
-        path="/",
-    )
+    _start_session(response, user, db)
     return user
+
+
+@router.post("/verify-email", response_model=schemas.UserOut)
+def verify_email(
+    payload: schemas.VerifyEmailRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> User:
+    """Confirm the address with the six-digit code and sign the person in."""
+    try:
+        user = services.verify_email(db, str(payload.email), payload.code)
+    except services.InvalidEmailCode as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This code is wrong or has expired. Ask for a new one.",
+        ) from exc
+    _start_session(response, user, db)
+    return user
+
+
+@router.post(
+    "/resend-verification",
+    response_model=schemas.MessageOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def resend_verification(
+    payload: schemas.EmailRequest, db: Session = Depends(get_db)
+) -> schemas.MessageOut:
+    """Send another code; the answer never says whether the address exists."""
+    services.resend_verification_code(db, str(payload.email))
+    return schemas.MessageOut(
+        detail="If this address still needs confirming, a new code is on its way."
+    )
+
+
+@router.post(
+    "/forgot-password",
+    response_model=schemas.MessageOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def forgot_password(
+    payload: schemas.ForgotPasswordRequest, db: Session = Depends(get_db)
+) -> schemas.MessageOut:
+    """Start a password reset; the answer never says whether the address exists."""
+    services.request_password_reset(db, str(payload.email))
+    return schemas.MessageOut(
+        detail="If that address has an account, a recovery link is on its way."
+    )
+
+
+@router.post("/reset-password", response_model=schemas.MessageOut)
+def reset_password(
+    payload: schemas.ResetPasswordRequest, db: Session = Depends(get_db)
+) -> schemas.MessageOut:
+    """Set a new password from the emailed link and close every open session."""
+    try:
+        services.reset_password_with_token(db, payload.token, payload.password)
+    except services.InvalidResetToken as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This link is wrong or has expired. Request a new one.",
+        ) from exc
+    return schemas.MessageOut(detail="Password updated. Sign in with the new one.")
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -22,6 +22,12 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
+      # Resend: confirmation codes and password-recovery links. Without the key
+      # accounts open immediately and only staff can reset a password.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
       # Doubao translation. Both values are required; without them the site
       # saves content in English only. ARK_MODEL is a model name or "ep-..." id.
       - key: ARK_API_KEY

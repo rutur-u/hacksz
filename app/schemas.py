@@ -75,6 +75,32 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class EmailRequest(BaseModel):
+    """Ask for a message: the confirmation code, or a password-reset link."""
+
+    email: EmailStr
+
+
+class VerifyEmailRequest(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class MessageOut(BaseModel):
+    """Neutral confirmation: the answer must not reveal whether an account exists."""
+
+    detail: str
+
+
 class StudentProfileOut(ORMModel):
     student_number: str | None
     faculty: str | None

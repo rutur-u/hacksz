@@ -40,6 +40,15 @@ def test_working_feature_pages_render() -> None:
         assert "Planned" not in response.text, path
 
 
+def test_register_page_offers_confirmation_and_recovery() -> None:
+    response = client.get("/register")
+    assert response.status_code == 200
+    assert 'id="forgot-form"' in response.text
+    assert 'id="verify-panel"' in response.text
+    assert 'id="reset-form"' in response.text
+    assert 'id="verify-code"' in response.text
+
+
 def test_class_detail_page_renders() -> None:
     response = client.get("/classes/42")
     assert response.status_code == 200

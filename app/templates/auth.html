@@ -42,6 +42,25 @@
         </button>
       </div>
       <button class="btn btn-primary" type="submit">{{ t('auth.login_title') }}</button>
+      <p class="muted">
+        <button type="button" class="btn btn-ghost btn-sm" id="forgot-toggle">
+          {{ t('auth.forgot_password') }}
+        </button>
+      </p>
+    </form>
+
+    <form id="forgot-form" class="stack-form" hidden novalidate>
+      <p class="muted">{{ t('auth.forgot_lead') }}</p>
+      <div class="field">
+        <label for="forgot-email">{{ t('auth.email') }}</label>
+        <input id="forgot-email" name="email" type="email" autocomplete="email" required>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ t('auth.forgot_submit') }}</button>
+      <p class="muted">
+        <button type="button" class="btn btn-ghost btn-sm" id="forgot-cancel">
+          {{ t('auth.back_to_login') }}
+        </button>
+      </p>
     </form>
   </section>
 
@@ -128,6 +147,48 @@
     </form>
   </section>
 </div>
+
+<section id="verify-panel" class="panel" aria-labelledby="verify-title" hidden>
+  <p class="eyebrow">{{ t('auth.verify_eyebrow') }}</p>
+  <h2 id="verify-title">{{ t('auth.verify_title') }}</h2>
+  <p class="muted" id="verify-lead"></p>
+  <form id="verify-form" class="stack-form" novalidate>
+    <div class="field">
+      <label for="verify-code">{{ t('auth.verify_code') }}</label>
+      <input id="verify-code" name="code" inputmode="numeric" pattern="[0-9]{6}"
+             maxlength="6" autocomplete="one-time-code" required>
+    </div>
+    <button class="btn btn-primary" type="submit">{{ t('auth.verify_submit') }}</button>
+  </form>
+  <p class="muted">
+    <button type="button" class="btn btn-ghost btn-sm" id="verify-resend">
+      {{ t('auth.verify_resend') }}
+    </button>
+    <button type="button" class="btn btn-ghost btn-sm" id="verify-back">
+      {{ t('auth.back_to_login') }}
+    </button>
+  </p>
+</section>
+
+<section id="reset-panel" class="panel" aria-labelledby="reset-title" hidden>
+  <p class="eyebrow">{{ t('auth.reset_eyebrow') }}</p>
+  <h2 id="reset-title">{{ t('auth.reset_title') }}</h2>
+  <p class="muted">{{ t('auth.reset_lead') }}</p>
+  <form id="reset-form" class="stack-form" novalidate>
+    <div class="field">
+      <label for="reset-password">{{ t('auth.new_password') }}</label>
+      <input id="reset-password" name="password" type="password"
+             autocomplete="new-password" minlength="8" maxlength="128" required>
+      <small>{{ t('auth.password_hint') }}</small>
+    </div>
+    <div class="field">
+      <label for="reset-confirm">{{ t('auth.confirm_password') }}</label>
+      <input id="reset-confirm" name="confirm_password" type="password"
+             autocomplete="new-password" required>
+    </div>
+    <button class="btn btn-primary" type="submit">{{ t('auth.reset_submit') }}</button>
+  </form>
+</section>
 
 <section id="account" class="panel account-panel" aria-labelledby="account-title" hidden>
   <div class="panel-heading">

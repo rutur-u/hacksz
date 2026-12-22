@@ -90,6 +90,10 @@ Environment variables (all optional locally):
 | `BOOTSTRAP_ADMIN_NAME`    | `Administrator`      | Display name for the bootstrapped account |
 | `SEED_DEMO`               | `0`                  | `1` loads demo accounts, clubs and launch news |
 | `SEED_DEMO_PASSWORD`      | `demo12345`          | Password for the demo accounts            |
+| `RESEND_API_KEY`          | *(empty)*            | Resend key for confirmation and recovery mail; empty disables both |
+| `RESEND_FROM`             | `Campus Clubs <onboarding@resend.dev>` | Sender shown in those messages |
+| `RESEND_BASE_URL`         | `https://api.resend.com` | Resend API base URL                  |
+| `EMAIL_SEND_TIMEOUT`      | `10`                 | Seconds to wait for one message           |
 | `ARK_API_KEY`             | *(empty)*            | Doubao (Volcengine Ark) key; empty disables translation |
 | `ARK_MODEL`               | *(empty)*            | Doubao model name or `ep-...` endpoint id |
 | `ARK_BASE_URL`            | `https://ark.cn-beijing.volces.com/api/v3` | Ark API base URL |
@@ -110,6 +114,26 @@ disk-based upload folder would lose every image on redeploy; the database surviv
 limit is 2 MB per image and the format is detected from the file bytes (JPG, PNG, WEBP, GIF),
 not from the browser-supplied content type. If traffic outgrows this, swap the storage in
 `app/api/upload.py` for S3/R2 and keep the same public URL shape.
+
+## Email confirmation and password recovery
+
+Both features are delivered by [Resend](https://resend.com) through `app.mailer.py`, and both
+switch on with `RESEND_API_KEY`:
+
+- **Sign-up confirmation.** A new account starts as `pending` and gets a six-digit code by
+  mail (valid 30 minutes, five wrong guesses kill it). Sign-in answers `403` until the code is
+  entered on `/register`; `POST /api/auth/resend-verification` sends another one, at most once
+  a minute per address. Confirming also signs the person in.
+- **Password recovery.** `POST /api/auth/forgot-password` mails a one-time link to
+  `/register?reset_token=…`. The link works once, expires after two hours, and saving the new
+  password signs every device out. The endpoint always answers `202`, so it cannot be used to
+  discover which addresses are registered.
+- **Without a key** nothing can be confirmed or mailed: accounts open immediately on sign-up
+  and only staff can reset a password, exactly as before.
+
+To enable it, create a Resend API key, verify the sending domain (or keep
+`RESEND_FROM=onboarding@resend.dev`, which only delivers to the address that owns the Resend
+account), then set `RESEND_API_KEY` and `RESEND_FROM` in the environment and redeploy.
 
 ## Automatic translation (Doubao)
 

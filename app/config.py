@@ -48,6 +48,22 @@ SEED_DEMO_PASSWORD = os.getenv("SEED_DEMO_PASSWORD", "demo12345")
 # EXPOSE_API_DOCS=1 when you need the schema.
 EXPOSE_API_DOCS = os.getenv("EXPOSE_API_DOCS", "0") == "1"
 
+# Transactional email through Resend (https://resend.com). Email confirmation
+# and self-service password reset only work when the key is set; without it new
+# accounts are activated immediately and only an administrator can reset a password.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "Campus Clubs <onboarding@resend.dev>").strip()
+RESEND_BASE_URL = os.getenv("RESEND_BASE_URL", "https://api.resend.com").rstrip("/")
+EMAIL_SEND_TIMEOUT = float(os.getenv("EMAIL_SEND_TIMEOUT", "10"))
+
+# How long the one-time codes stay valid, and how many wrong attempts a code
+# tolerates before it is thrown away (a six-digit code is guessable otherwise).
+EMAIL_CODE_TTL = timedelta(minutes=30)
+PASSWORD_RESET_TTL = timedelta(hours=2)
+EMAIL_CODE_MAX_ATTEMPTS = 5
+# Minimum gap between two messages to the same address, in seconds.
+EMAIL_RESEND_COOLDOWN = 60.0
+
 # Automatic translation of news and club text through Doubao (Volcengine Ark).
 # Both the key and the model must be set; otherwise saving keeps the original
 # language and the site falls back to English, which is the primary language.

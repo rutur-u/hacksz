@@ -9,12 +9,19 @@ import secrets
 
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import schemas, translation
-from app.config import SESSION_TTL
+from app import mailer, schemas, translation
+from app.config import (
+    EMAIL_CODE_MAX_ATTEMPTS,
+    EMAIL_CODE_TTL,
+    EMAIL_RESEND_COOLDOWN,
+    PASSWORD_RESET_TTL,
+    SESSION_TTL,
+    SITE_URL,
+)
 from app.models import (
     AdminApplication,
     AdminProfile,
@@ -25,6 +32,8 @@ from app.models import (
     ClassMembership,
     ClassStatus,
     ClubRole,
+    EmailToken,
+    EmailTokenKind,
     ExtraClass,
     MeetingAudience,
     MeetingSignup,
@@ -59,6 +68,22 @@ class StudentNumberAlreadyRegistered(ServiceError):
 
     def __init__(self, student_number: str) -> None:
         super().__init__(f"Student number already registered: {student_number}")
+
+
+class EmailNotVerified(ServiceError):
+    """The account exists and the password matched, but the address is unconfirmed."""
+
+    def __init__(self, email: str) -> None:
+        super().__init__(f"Email not verified: {email}")
+        self.email = email
+
+
+class InvalidEmailCode(ServiceError):
+    """The confirmation code is wrong, expired or already used."""
+
+
+class InvalidResetToken(ServiceError):
+    """The password-recovery link is wrong, expired or already used."""
 
 
 class RegistrationConflict(ServiceError):
@@ -256,7 +281,10 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
         full_name=payload.full_name.strip(),
         password_hash=hash_password(payload.password),
         role=Role.STUDENT,
-        status=UserStatus.ACTIVE,
+        # With a mail provider the address must be proven before the first
+        # sign-in. Without one nobody could ever confirm, so the account opens
+        # immediately and only staff can hand out passwords.
+        status=UserStatus.PENDING if mailer.configured() else UserStatus.ACTIVE,
     )
     user.student_profile = StudentProfile(
         student_number=student_number,
@@ -281,6 +309,8 @@ def register_student(db: Session, payload: schemas.RegisterRequest) -> User:
         db.rollback()
         raise RegistrationConflict("Registration conflicted with an existing account") from exc
     db.refresh(user)
+    if user.status == UserStatus.PENDING:
+        send_verification_code(db, user)
     return user
 
 
@@ -309,6 +339,10 @@ def authenticate(db: Session, identifier: str, password: str) -> User | None:
             )
     if user is None or not verify_password(password, user.password_hash):
         return None
+    if user.status == UserStatus.PENDING:
+        # The password is right; the address is not confirmed yet. The router
+        # answers 403 so the client can offer the confirmation form again.
+        raise EmailNotVerified(user.email)
     if user.status != UserStatus.ACTIVE:
         return None
     return user
@@ -356,22 +390,15 @@ def revoke_session(db: Session, token: str) -> None:
 def reset_user_password(db: Session, user_id: int, actor: User) -> str:
     """Give the account a fresh random password and sign its older sessions out.
 
-    There is no mail delivery in this project, so a superadmin hands the new
-    password to the person directly; it is shown once in the admin panel.
+    Staff hand the password over in person. People who forget theirs use the
+    emailed recovery link instead (``request_password_reset``).
     """
     user = db.get(User, user_id)
     if user is None:
         raise UserNotFound(user_id)
     password = "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(14))
     user.password_hash = hash_password(password)
-    now = utcnow()
-    sessions = db.scalars(
-        select(AuthSession).where(
-            AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None)
-        )
-    ).all()
-    for session in sessions:
-        session.revoked_at = now
+    _revoke_sessions(db, user.id, utcnow())
     log_event(
         db,
         actor_id=actor.id,
@@ -381,6 +408,210 @@ def reset_user_password(db: Session, user_id: int, actor: User) -> str:
     )
     db.commit()
     return password
+
+
+def _revoke_sessions(db: Session, user_id: int, now: datetime) -> None:
+    """Close every open session of an account; the caller commits."""
+    sessions = db.scalars(
+        select(AuthSession).where(
+            AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)
+        )
+    ).all()
+    for session in sessions:
+        session.revoked_at = now
+
+
+def _find_user_by_email(db: Session, email: str) -> User | None:
+    return db.scalar(
+        select(User).where(func.lower(User.email) == normalize_email(email))
+    )
+
+
+def _new_email_code() -> str:
+    """Six digits, leading zeros kept: easy to retype from a phone."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def _seconds_since_last_message(
+    db: Session, user_id: int, kind: EmailTokenKind
+) -> float | None:
+    created = db.scalar(
+        select(EmailToken.created_at)
+        .where(EmailToken.user_id == user_id, EmailToken.kind == kind)
+        .order_by(EmailToken.created_at.desc())
+    )
+    if created is None:
+        return None
+    return (utcnow() - created).total_seconds()
+
+
+def _issue_token(
+    db: Session, user: User, kind: EmailTokenKind, raw_token: str, ttl: timedelta
+) -> None:
+    """Store a hashed token and retire older ones, so only the newest works."""
+    now = utcnow()
+    previous = db.scalars(
+        select(EmailToken).where(
+            EmailToken.user_id == user.id,
+            EmailToken.kind == kind,
+            EmailToken.used_at.is_(None),
+        )
+    ).all()
+    for token in previous:
+        token.used_at = now
+    db.add(
+        EmailToken(
+            user_id=user.id,
+            kind=kind,
+            code_hash=hash_token(raw_token),
+            created_at=now,
+            expires_at=now + ttl,
+        )
+    )
+    db.commit()
+
+
+def _within_cooldown(db: Session, user_id: int, kind: EmailTokenKind) -> bool:
+    """True when a message of this kind went out moments ago.
+
+    Callers answer as if the message was sent, so a rapid second request
+    neither floods the mailbox nor tells an outsider that the address exists.
+    """
+    age = _seconds_since_last_message(db, user_id, kind)
+    return age is not None and age < EMAIL_RESEND_COOLDOWN
+
+
+def send_verification_code(db: Session, user: User) -> bool:
+    """Mail a fresh confirmation code; False when the cooldown swallowed it."""
+    if _within_cooldown(db, user.id, EmailTokenKind.VERIFY):
+        return False
+    code = _new_email_code()
+    _issue_token(db, user, EmailTokenKind.VERIFY, code, EMAIL_CODE_TTL)
+    log_event(
+        db,
+        actor_id=user.id,
+        action="auth.verification_sent",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    return mailer.send_verification_code(user.email, user.full_name, code)
+
+
+def resend_verification_code(db: Session, email: str) -> None:
+    """Send another code when the address belongs to an unconfirmed account."""
+    user = _find_user_by_email(db, email)
+    if user is None or user.status != UserStatus.PENDING:
+        return
+    send_verification_code(db, user)
+
+
+def verify_email(db: Session, email: str, code: str) -> User:
+    """Confirm an address with its six-digit code and activate the account."""
+    user = _find_user_by_email(db, email)
+    if user is None:
+        raise InvalidEmailCode("This code is not valid any more")
+
+    token = db.scalar(
+        select(EmailToken)
+        .where(
+            EmailToken.user_id == user.id,
+            EmailToken.kind == EmailTokenKind.VERIFY,
+            EmailToken.used_at.is_(None),
+        )
+        .order_by(EmailToken.created_at.desc())
+    )
+    now = utcnow()
+    if token is None or token.expires_at <= now:
+        raise InvalidEmailCode("This code is not valid any more")
+
+    if token.code_hash != hash_token(code.strip()):
+        token.attempts += 1
+        if token.attempts >= EMAIL_CODE_MAX_ATTEMPTS:
+            # Too many guesses: the code dies and a new one must be requested.
+            token.used_at = now
+        db.commit()
+        raise InvalidEmailCode("This code is not valid any more")
+
+    token.used_at = now
+    if user.status == UserStatus.PENDING:
+        user.status = UserStatus.ACTIVE
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+    log_event(
+        db,
+        actor_id=user.id,
+        action="auth.email_verified",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    return user
+
+
+def request_password_reset(db: Session, email: str) -> None:
+    """Mail a recovery link when the address has an account.
+
+    Silently does nothing otherwise, so the endpoint cannot be used to find out
+    which addresses are registered.
+    """
+    user = _find_user_by_email(db, email)
+    if user is None or user.status == UserStatus.SUSPENDED:
+        return
+    if _within_cooldown(db, user.id, EmailTokenKind.RESET):
+        return
+    raw_token = new_session_token()
+    _issue_token(db, user, EmailTokenKind.RESET, raw_token, PASSWORD_RESET_TTL)
+    log_event(
+        db,
+        actor_id=user.id,
+        action="auth.password_reset_requested",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+    mailer.send_password_reset(
+        user.email, user.full_name, f"{SITE_URL}/register?reset_token={raw_token}"
+    )
+
+
+def reset_password_with_token(db: Session, raw_token: str, new_password: str) -> User:
+    """Set a new password from an emailed link and sign every session out."""
+    now = utcnow()
+    token = db.scalar(
+        select(EmailToken).where(
+            EmailToken.kind == EmailTokenKind.RESET,
+            EmailToken.code_hash == hash_token(raw_token.strip()),
+            EmailToken.used_at.is_(None),
+            EmailToken.expires_at > now,
+        )
+    )
+    if token is None:
+        raise InvalidResetToken("This link is no longer valid")
+    user = db.get(User, token.user_id)
+    if user is None or user.status == UserStatus.SUSPENDED:
+        raise InvalidResetToken("This link is no longer valid")
+
+    token.used_at = now
+    user.password_hash = hash_password(new_password)
+    # Opening the link proves the mailbox, so a pending account can finish
+    # signing up this way instead of hunting for the six-digit code.
+    if user.status == UserStatus.PENDING:
+        user.status = UserStatus.ACTIVE
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+    _revoke_sessions(db, user.id, now)
+    log_event(
+        db,
+        actor_id=user.id,
+        action="user.password_reset",
+        entity_type="user",
+        entity_id=user.id,
+        payload={"source": "email_link"},
+    )
+    db.commit()
+    return user
+
 
 
 def submit_admin_application(
