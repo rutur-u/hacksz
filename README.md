@@ -300,6 +300,7 @@ staff still see them for moderation.
 | GET    | `/api/students/{id}`                       | admin, main admin   |
 | GET    | `/api/admins?q=`                           | main admin          |
 | POST   | `/api/admins/grant`                        | main admin          |
+| POST   | `/api/admins/{id}/revoke`                  | main admin          |
 | GET    | `/api/classes?q=&category=&status=`        | anyone (status only for staff) |
 | GET    | `/api/classes/{id}`                        | anyone (unpublished only for staff) |
 | POST   | `/api/classes`                             | main admin          |

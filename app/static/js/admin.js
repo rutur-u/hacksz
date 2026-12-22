@@ -1147,7 +1147,7 @@ async function loadAdmins() {
   try {
     const data = await request("/api/admins?limit=100");
     adminDirectory.innerHTML = data.items.length ? data.items.map((admin) => `
-      <article class="list-row">
+      <article class="list-row" data-admin-row="${admin.id}">
         <div class="list-row-main">
           <div class="list-row-title">
             <h3>${escapeHtml(admin.full_name)}</h3>
@@ -1156,11 +1156,39 @@ async function loadAdmins() {
           <p>${escapeHtml(admin.email)}</p>
           <p class="muted">${escapeHtml(admin.profile?.position || t("js.admin.administrator"))}${admin.profile?.department ? ` · ${escapeHtml(admin.profile.department)}` : ""}</p>
         </div>
+        ${admin.role === "admin" && admin.id !== currentUser?.id ? `
+          <div class="row-actions">
+            <button class="btn btn-danger btn-sm" type="button" data-admin-revoke="${admin.id}"
+                    data-admin-name="${escapeHtml(admin.full_name)}">${escapeHtml(t("js.admin.revoke_admin"))}</button>
+          </div>` : ""}
       </article>`).join("") : state(t("js.admin.no_admins"), "empty");
   } catch (error) {
     adminDirectory.innerHTML = state(error.message, "error");
   }
 }
+
+adminDirectory.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-admin-revoke]");
+  if (!button || !isSuperadmin) return;
+  const ok = await showConfirm({
+    title: t("js.admin.revoke_admin_title"),
+    message: tf("js.admin.revoke_admin_confirm", { name: button.dataset.adminName || "" }),
+    confirmLabel: t("js.admin.revoke_admin"),
+    cancelLabel: t("js.modal.cancel"),
+    danger: true,
+  });
+  if (!ok) return;
+  setBusy(button, true, t("js.admin.revoking"));
+  try {
+    await request(`/api/admins/${button.dataset.adminRevoke}/revoke`, { method: "POST" });
+    ownersLoaded = false;
+    await Promise.all([loadAdmins(), loadStudents(), loadOwners()]);
+    showFeedback(t("js.admin.admin_revoked"));
+  } catch (error) {
+    showFeedback(error.message, "error");
+    setBusy(button, false);
+  }
+});
 
 document.querySelector("#grant-admin-form").addEventListener("submit", async (event) => {
   event.preventDefault();

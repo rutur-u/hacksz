@@ -551,5 +551,10 @@
   "js.detail.event_past": "Прошло",
   "js.detail.signin_event": "Войдите, чтобы записаться",
   "js.detail.saving": "Сохранение…",
-  "js.admin.signups_title_weekly": "Записавшиеся: {weekday}"
+  "js.admin.signups_title_weekly": "Записавшиеся: {weekday}",
+  "js.admin.revoke_admin": "Забрать права",
+  "js.admin.revoke_admin_title": "Забрать права администратора?",
+  "js.admin.revoke_admin_confirm": "Забрать права администратора у {name}? Сессии будут завершены, а клубы переназначены вам.",
+  "js.admin.revoking": "Забираем права…",
+  "js.admin.admin_revoked": "Права администратора сняты."
 }

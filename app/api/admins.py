@@ -77,3 +77,30 @@ def grant_admin(
             detail="This role cannot be granted",
         ) from exc
     return _row(user)
+
+
+@router.post("/{user_id}/revoke", response_model=schemas.AdminRevokeOut)
+def revoke_admin(
+    user_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(Role.SUPERADMIN)),
+) -> schemas.AdminRevokeOut:
+    """Take the admin role back: demote to student, end sessions, move clubs."""
+    try:
+        user, reassigned = services.revoke_admin(db, user_id, actor)
+    except services.UserNotFound as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        ) from exc
+    except services.CannotRevokeRole as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The main admin role cannot be revoked",
+        ) from exc
+    except services.NotAnAdmin as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="User is not an admin"
+        ) from exc
+    return schemas.AdminRevokeOut(
+        user_id=user.id, role=user.role, reassigned_clubs=reassigned
+    )
