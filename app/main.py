@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import content, i18n, mailer, services
+from app import content, i18n, mailer, services, support
 from app.api import api_router
 from app.config import (
     BOOTSTRAP_ADMIN_EMAIL,
@@ -385,6 +385,7 @@ async def _record_login_failure(bucket: str) -> None:
 def reset_rate_limits() -> None:
     """Drop the in-memory login counters; used by tests and after an incident."""
     _rate_buckets.clear()
+    support.reset_rate_limits()
 
 
 # ---------------------------------------------------------------------------

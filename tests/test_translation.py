@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
@@ -131,3 +133,52 @@ def test_translation_is_off_without_credentials(
 
     assert response.status_code == 201, response.text
     assert response.json()["i18n"] is None
+
+
+def test_backfill_aborts_fast_when_the_key_is_rejected(monkeypatch, capsys) -> None:
+    """A bad key must fail in seconds with a clear hint, not after every record."""
+    from app import cli
+
+    monkeypatch.setattr(translation, "enabled", lambda: True)
+
+    def rejected(values: dict[str, str], target: str) -> dict[str, str]:
+        raise translation.TranslationError("HTTP Error 401: Unauthorized")
+
+    monkeypatch.setattr(translation, "translate_fields", rejected)
+
+    assert cli.main(["translate-content"]) == 1
+    output = capsys.readouterr().out
+    assert "401" in output
+    assert "ARK_API_KEY" in output
+    assert "Translated" not in output
+
+
+def test_translation_retries_once_after_a_timeout(monkeypatch) -> None:
+    """Overseas TLS handshakes drop now and then; the second attempt should win."""
+
+    class Reply:
+        def __enter__(self) -> Reply:
+            return self
+
+        def __exit__(self, *args: object) -> bool:
+            return False
+
+        def read(self) -> bytes:
+            content = json.dumps({"title": "Привет"}, ensure_ascii=False)
+            body = {"choices": [{"message": {"content": content}}]}
+            return json.dumps(body, ensure_ascii=False).encode("utf-8")
+
+    calls = {"count": 0}
+
+    def fake_urlopen(request: object, timeout: float) -> Reply:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise TimeoutError("The read operation timed out")
+        return Reply()
+
+    monkeypatch.setattr(translation.urllib.request, "urlopen", fake_urlopen)
+
+    result = translation.translate_fields({"title": "Hello"}, "ru")
+
+    assert result == {"title": "Привет"}
+    assert calls["count"] == 2

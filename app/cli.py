@@ -23,7 +23,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import schemas, services, translation
+from app import config, schemas, services, translation
 from app.db import SessionLocal
 from app.models import (
     ClassStatus,
@@ -257,24 +257,48 @@ def clean_catalog(hide_codes: list[str]) -> tuple[int, int, int]:
     return normalised, hidden, images_cleared
 
 
-def translate_content() -> tuple[int, int]:
+def _missing_locales(obj: object, fields: tuple[str, ...]) -> bool:
+    """Whether a record still lacks a language for text it actually has."""
+    data = getattr(obj, "i18n", None) or {}
+    for locale in translation.TARGET_LOCALES:
+        entry = data.get(locale) or {}
+        for field in fields:
+            if getattr(obj, field, None) and not entry.get(field):
+                return True
+    return False
+
+
+def translate_content() -> tuple[int, int, int]:
     """Translate existing news and clubs that lack Russian or Chinese text.
 
-    Returns how many posts and clubs actually changed. Records that already
-    carry a translation of the current text are skipped, so the command is safe
-    to run again and costs nothing for unchanged content.
+    Returns how many posts and clubs actually changed, plus how many records
+    still miss a language (provider timeouts), so a re-run is an obvious next
+    step. Records that already carry a translation of the current text are
+    skipped, so the command is safe to run again and costs nothing for
+    unchanged content.
     """
     posts_changed = 0
     clubs_changed = 0
+    remaining = 0
+    post_fields = ("title", "body", "excerpt")
+    club_fields = ("title", "description")
     with SessionLocal() as db:
-        for post in db.scalars(select(NewsPost)).all():
-            if translation.translate_record(post, ("title", "body", "excerpt")):
+        posts = db.scalars(select(NewsPost)).all()
+        clubs = db.scalars(select(ExtraClass)).all()
+        print(f"Checking {len(posts)} news posts and {len(clubs)} clubs…", flush=True)
+        for post in posts:
+            if translation.translate_record(post, post_fields):
                 posts_changed += 1
-        for course in db.scalars(select(ExtraClass)).all():
-            if translation.translate_record(course, ("title", "description")):
+                print(f"  news {post.id}: filled missing locales", flush=True)
+        for course in clubs:
+            if translation.translate_record(course, club_fields):
                 clubs_changed += 1
+                print(f"  club {course.id}: filled missing locales", flush=True)
         db.commit()
-    return posts_changed, clubs_changed
+        remaining = sum(
+            1 for post in posts if _missing_locales(post, post_fields)
+        ) + sum(1 for course in clubs if _missing_locales(course, club_fields))
+    return posts_changed, clubs_changed, remaining
 
 
 def prune_media(older_than_days: int = 7) -> int:
@@ -382,8 +406,23 @@ def main(argv: list[str] | None = None) -> int:
         if not translation.enabled():
             print("Set ARK_API_KEY and ARK_MODEL first; nothing was translated")
             return 1
-        posts, clubs = translate_content()
+        print(f"Contacting Doubao ({config.ARK_MODEL})…", flush=True)
+        try:
+            translation.translate_fields({"probe": "Hello"}, "ru")
+        except translation.TranslationError as error:
+            print(f"Doubao is not reachable: {error}")
+            print(
+                "Check ARK_API_KEY, ARK_MODEL and ARK_BASE_URL; the key must belong "
+                "to the same region as the base URL."
+            )
+            return 1
+        posts, clubs, remaining = translate_content()
         print(f"Translated {posts} news posts and {clubs} clubs")
+        if remaining:
+            print(
+                f"{remaining} records still miss a language (provider timeout). "
+                "Run the command again to retry them."
+            )
     return 0
 
 
