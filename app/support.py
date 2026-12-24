@@ -189,7 +189,13 @@ def _call_model(messages: list[dict[str, str]]) -> str:
         with urllib.request.urlopen(request, timeout=config.SUPPORT_TIMEOUT) as reply:
             payload = json.loads(reply.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-        raise SupportFailed(str(error)) from error
+        # Same flaky-route problem as translation: one retry beats a 502.
+        try:
+            with urllib.request.urlopen(request, timeout=config.SUPPORT_TIMEOUT) as reply:
+                payload = json.loads(reply.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as retry_error:
+            raise SupportFailed(str(retry_error)) from retry_error
+        logger.info("Support assistant answered on a retry after: %s", error)
 
     try:
         text = payload["choices"][0]["message"]["content"]

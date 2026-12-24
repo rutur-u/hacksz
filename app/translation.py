@@ -80,7 +80,14 @@ def translate_fields(values: dict[str, str], target: str) -> dict[str, str]:
         with urllib.request.urlopen(request, timeout=config.TRANSLATION_TIMEOUT) as reply:
             payload = json.loads(reply.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-        raise TranslationError(str(error)) from error
+        # A TLS handshake to an overseas endpoint drops now and then; one retry
+        # clears most of those without tripling the cost of a real outage.
+        try:
+            with urllib.request.urlopen(request, timeout=config.TRANSLATION_TIMEOUT) as reply:
+                payload = json.loads(reply.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as retry_error:
+            raise TranslationError(str(retry_error)) from retry_error
+        logger.info("Doubao answered on a retry after: %s", error)
 
     try:
         content = payload["choices"][0]["message"]["content"]

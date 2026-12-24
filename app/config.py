@@ -72,7 +72,7 @@ ARK_BASE_URL = os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/
 # Model name (for example "doubao-1-5-lite-32k-250115") or an endpoint id
 # ("ep-...") created in the Ark console.
 ARK_MODEL = os.getenv("ARK_MODEL", "").strip()
-TRANSLATION_TIMEOUT = float(os.getenv("TRANSLATION_TIMEOUT", "12"))
+TRANSLATION_TIMEOUT = float(os.getenv("TRANSLATION_TIMEOUT", "30"))
 
 # Support chat: same provider, bounded answers so a public endpoint cannot run
 # up a bill. The assistant stays hidden while the key or model is missing.

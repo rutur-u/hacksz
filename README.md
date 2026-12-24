@@ -97,7 +97,7 @@ Environment variables (all optional locally):
 | `ARK_API_KEY`             | *(empty)*            | Doubao (Volcengine Ark) key; empty disables translation |
 | `ARK_MODEL`               | *(empty)*            | Doubao model name or `ep-...` endpoint id |
 | `ARK_BASE_URL`            | `https://ark.cn-beijing.volces.com/api/v3` | Ark API base URL |
-| `TRANSLATION_TIMEOUT`     | `12`                 | Seconds to wait for one language          |
+| `TRANSLATION_TIMEOUT`     | `30`                 | Seconds to wait for one language (one retry) |
 | `SUPPORT_TIMEOUT`         | `20`                 | Seconds to wait for one chat answer       |
 | `SUPPORT_MAX_TOKENS`      | `500`                | Hard cap on one assistant answer          |
 | `SUPPORT_RATE_LIMIT`      | `12`                 | Questions per visitor per minute          |
