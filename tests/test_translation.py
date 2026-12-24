@@ -131,3 +131,21 @@ def test_translation_is_off_without_credentials(
 
     assert response.status_code == 201, response.text
     assert response.json()["i18n"] is None
+
+
+def test_backfill_aborts_fast_when_the_key_is_rejected(monkeypatch, capsys) -> None:
+    """A bad key must fail in seconds with a clear hint, not after every record."""
+    from app import cli
+
+    monkeypatch.setattr(translation, "enabled", lambda: True)
+
+    def rejected(values: dict[str, str], target: str) -> dict[str, str]:
+        raise translation.TranslationError("HTTP Error 401: Unauthorized")
+
+    monkeypatch.setattr(translation, "translate_fields", rejected)
+
+    assert cli.main(["translate-content"]) == 1
+    output = capsys.readouterr().out
+    assert "401" in output
+    assert "ARK_API_KEY" in output
+    assert "Translated" not in output

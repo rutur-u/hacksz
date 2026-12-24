@@ -23,7 +23,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import schemas, services, translation
+from app import config, schemas, services, translation
 from app.db import SessionLocal
 from app.models import (
     ClassStatus,
@@ -267,12 +267,17 @@ def translate_content() -> tuple[int, int]:
     posts_changed = 0
     clubs_changed = 0
     with SessionLocal() as db:
-        for post in db.scalars(select(NewsPost)).all():
+        posts = db.scalars(select(NewsPost)).all()
+        clubs = db.scalars(select(ExtraClass)).all()
+        print(f"Checking {len(posts)} news posts and {len(clubs)} clubs…", flush=True)
+        for post in posts:
             if translation.translate_record(post, ("title", "body", "excerpt")):
                 posts_changed += 1
-        for course in db.scalars(select(ExtraClass)).all():
+                print(f"  news {post.id}: filled missing locales", flush=True)
+        for course in clubs:
             if translation.translate_record(course, ("title", "description")):
                 clubs_changed += 1
+                print(f"  club {course.id}: filled missing locales", flush=True)
         db.commit()
     return posts_changed, clubs_changed
 
@@ -381,6 +386,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "translate-content":
         if not translation.enabled():
             print("Set ARK_API_KEY and ARK_MODEL first; nothing was translated")
+            return 1
+        print(f"Contacting Doubao ({config.ARK_MODEL})…", flush=True)
+        try:
+            translation.translate_fields({"probe": "Hello"}, "ru")
+        except translation.TranslationError as error:
+            print(f"Doubao is not reachable: {error}")
+            print(
+                "Check ARK_API_KEY, ARK_MODEL and ARK_BASE_URL; the key must belong "
+                "to the same region as the base URL."
+            )
             return 1
         posts, clubs = translate_content()
         print(f"Translated {posts} news posts and {clubs} clubs")
