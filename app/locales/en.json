@@ -580,5 +580,17 @@
   "js.admin.revoke_admin_title": "Revoke admin access?",
   "js.admin.revoke_admin_confirm": "Revoke admin rights from {name}? Their sessions will be ended and their clubs will be reassigned to you.",
   "js.admin.revoking": "Revoking…",
-  "js.admin.admin_revoked": "Admin rights revoked."
+  "js.admin.admin_revoked": "Admin rights revoked.",
+  "js.support.title": "Clubs assistant",
+  "js.support.subtitle": "Clubs, schedule and events",
+  "js.support.open": "Open the clubs assistant",
+  "js.support.close": "Close chat",
+  "js.support.placeholder": "Your question…",
+  "js.support.send": "Send",
+  "js.support.thinking": "Thinking…",
+  "js.support.intro": "Hi! Ask me about clubs, their schedule or upcoming events.",
+  "js.support.hint": "AI answers may be inaccurate. Check details on the club page.",
+  "js.support.error": "Something went wrong. Please try again.",
+  "js.support.rate_limited": "Too many questions in a row. Please wait a minute.",
+  "js.support.unavailable": "The assistant is offline right now. Please try again later."
 }

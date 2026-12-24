@@ -73,3 +73,9 @@ ARK_BASE_URL = os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/
 # ("ep-...") created in the Ark console.
 ARK_MODEL = os.getenv("ARK_MODEL", "").strip()
 TRANSLATION_TIMEOUT = float(os.getenv("TRANSLATION_TIMEOUT", "12"))
+
+# Support chat: same provider, bounded answers so a public endpoint cannot run
+# up a bill. The assistant stays hidden while the key or model is missing.
+SUPPORT_TIMEOUT = float(os.getenv("SUPPORT_TIMEOUT", "20"))
+SUPPORT_MAX_TOKENS = int(os.getenv("SUPPORT_MAX_TOKENS", "500"))
+SUPPORT_RATE_LIMIT = int(os.getenv("SUPPORT_RATE_LIMIT", "12"))

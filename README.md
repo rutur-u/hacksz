@@ -98,6 +98,9 @@ Environment variables (all optional locally):
 | `ARK_MODEL`               | *(empty)*            | Doubao model name or `ep-...` endpoint id |
 | `ARK_BASE_URL`            | `https://ark.cn-beijing.volces.com/api/v3` | Ark API base URL |
 | `TRANSLATION_TIMEOUT`     | `12`                 | Seconds to wait for one language          |
+| `SUPPORT_TIMEOUT`         | `20`                 | Seconds to wait for one chat answer       |
+| `SUPPORT_MAX_TOKENS`      | `500`                | Hard cap on one assistant answer          |
+| `SUPPORT_RATE_LIMIT`      | `12`                 | Questions per visitor per minute          |
 
 **First administrator.** Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` on the
 host, deploy once, then remove the password variable. No credentials live in the repository,
@@ -167,6 +170,30 @@ python -m app.cli translate-content
 
 The command skips everything that already has a translation of its current text, so it is
 safe to run again.
+
+## Support assistant (Doubao)
+
+Every page carries a small chat bubble (`app/static/js/support.js`) that answers visitor
+questions about clubs, their schedule and upcoming events. The backend is
+`POST /api/support/chat` (`app/api/support.py`), and the prompt lives in `app/support.py`.
+
+- **Grounded, not generic:** each question rebuilds a compact snapshot of published clubs,
+  events in the next 45 days and the latest news, and the model is told to use only that
+  catalogue. Links come back as `/classes/12` or `/news/7`, which the widget turns into
+  anchors.
+- **Same provider as translation:** Doubao through `ARK_API_KEY`, `ARK_MODEL` and
+  `ARK_BASE_URL`, so one key covers both features. Without a key the endpoint returns 503
+  and the widget explains that the assistant is offline.
+- **Cost control:** `SUPPORT_MAX_TOKENS` caps one answer, `SUPPORT_RATE_LIMIT` caps
+  questions per visitor per minute, history is trimmed to six turns, and only the last
+  question plus that snapshot is sent — no full transcripts.
+- **Languages:** the answer arrives in the page language (ru/en/zh); the widget's own
+  labels are translated through the usual `js.support.*` keys.
+- **No personal data:** the snapshot contains only public catalogue text; membership and
+  sign-up lists are never included.
+
+On BytePlus ModelArk (Singapore) use `ARK_BASE_URL=https://ark.ap-southeast.bytepluses.com/api/v3`;
+the free-tokens mode covers testing without a payment method.
 
 ## Analytics and keep-alive
 
@@ -342,6 +369,7 @@ staff still see them for moderation.
 | POST   | `/api/news`                                | admin, main admin   |
 | PATCH  | `/api/news/{id}`                           | admin, main admin   |
 | DELETE | `/api/news/{id}`                           | admin, main admin   |
+| POST   | `/api/support/chat`                        | anyone (rate limited per visitor) |
 
 Schema changes always come with a migration:
 

@@ -580,5 +580,17 @@
   "js.admin.revoke_admin_title": "撤销管理员权限？",
   "js.admin.revoke_admin_confirm": "确定撤销 {name} 的管理员权限吗？其登录会话将被终止，所属俱乐部将转交给您。",
   "js.admin.revoking": "正在撤销…",
-  "js.admin.admin_revoked": "已撤销管理员权限。"
+  "js.admin.admin_revoked": "已撤销管理员权限。",
+  "js.support.title": "俱乐部助手",
+  "js.support.subtitle": "俱乐部、时间表与活动",
+  "js.support.open": "打开俱乐部助手",
+  "js.support.close": "关闭聊天",
+  "js.support.placeholder": "请输入您的问题…",
+  "js.support.send": "发送",
+  "js.support.thinking": "正在思考…",
+  "js.support.intro": "你好！可以问我俱乐部、时间安排或近期活动。",
+  "js.support.hint": "AI 回答可能不准确，请在俱乐部页面核对详情。",
+  "js.support.error": "出了点问题，请重试。",
+  "js.support.rate_limited": "提问太频繁，请稍等一分钟。",
+  "js.support.unavailable": "助手暂时不可用，请稍后再试。"
 }

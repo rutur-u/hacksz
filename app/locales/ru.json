@@ -580,5 +580,17 @@
   "js.admin.revoke_admin_title": "Забрать права администратора?",
   "js.admin.revoke_admin_confirm": "Забрать права администратора у {name}? Сессии будут завершены, а клубы переназначены вам.",
   "js.admin.revoking": "Забираем права…",
-  "js.admin.admin_revoked": "Права администратора сняты."
+  "js.admin.admin_revoked": "Права администратора сняты.",
+  "js.support.title": "Помощник по клубам",
+  "js.support.subtitle": "Клубы, расписание и мероприятия",
+  "js.support.open": "Открыть помощника по клубам",
+  "js.support.close": "Закрыть чат",
+  "js.support.placeholder": "Ваш вопрос…",
+  "js.support.send": "Отправить",
+  "js.support.thinking": "Печатает…",
+  "js.support.intro": "Здравствуйте! Спросите меня о клубах, их расписании и ближайших мероприятиях.",
+  "js.support.hint": "ИИ может ошибаться. Проверяйте детали на странице клуба.",
+  "js.support.error": "Что-то пошло не так. Попробуйте ещё раз.",
+  "js.support.rate_limited": "Слишком много вопросов подряд. Подождите минуту.",
+  "js.support.unavailable": "Помощник сейчас недоступен. Попробуйте позже."
 }

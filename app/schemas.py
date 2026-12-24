@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import date as date_cls
 from datetime import datetime, time, timezone
+from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -612,3 +613,28 @@ class GoatCounterSettings(BaseModel):
         if not allowed or value.startswith("-") or value.endswith("-"):
             raise ValueError("use lowercase letters, digits and dashes only")
         return value
+
+
+class SupportTurn(BaseModel):
+    """One earlier chat message, replayed so follow-up questions stay coherent."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class SupportChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    history: list[SupportTurn] = Field(default_factory=list, max_length=8)
+    locale: str | None = Field(default=None, max_length=8)
+
+    @field_validator("message")
+    @classmethod
+    def _message_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("message must not be blank")
+        return stripped
+
+
+class SupportChatResponse(BaseModel):
+    reply: str

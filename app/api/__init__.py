@@ -11,6 +11,7 @@ from app.api import (
     me,
     news,
     students,
+    support,
     upload,
 )
 
@@ -24,3 +25,4 @@ api_router.include_router(admins.router)
 api_router.include_router(classes.router)
 api_router.include_router(news.router)
 api_router.include_router(upload.router)
+api_router.include_router(support.router)

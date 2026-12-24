@@ -130,6 +130,7 @@
 
   <script id="i18n-data" type="application/json">{{ i18n_json | safe }}</script>
   <script type="module" src="{{ url_for('static', path='js/site.js') }}"></script>
+  <script type="module" src="{{ url_for('static', path='js/support.js') }}"></script>
   {% if goatcounter_code %}
   <script data-goatcounter="https://{{ goatcounter_code }}.goatcounter.com/count"
           async src="https://gc.zgo.at/count.js"></script>
